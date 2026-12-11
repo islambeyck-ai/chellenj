@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <script>
 /* yangi versiya chiqsa, eski nusxa o'rniga yangisini yuklash */
-window.APPV='5';
+window.APPV='6';
 try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{
   if(j&&j.v&&j.v!==window.APPV&&sessionStorage.getItem('appv-reload')!==j.v){
     sessionStorage.setItem('appv-reload',j.v);
@@ -327,7 +327,7 @@ $('rcy').onclick=()=>{
 /* bot bilan bog'lanish: holatni yuborib turish (shaxsiy eslatmalar uchun) */
 const qsApi=new URLSearchParams(location.search).get('api');
 let API=null;
-const DEFAULT_API='';
+const DEFAULT_API='https://script.google.com/macros/s/AKfycbwA8B63cwCSNbDtavYdRsTb56O0aG4jrviL9AppEzBv6Dhaa5p6qBPKgXdB-cxlMSPK/exec';
 try{API=qsApi||localStorage.getItem('t9091-api')||DEFAULT_API}catch(e){API=qsApi||DEFAULT_API}
 const okApi=u=>/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u||'');
 if(!okApi(API))API=null;
