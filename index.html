@@ -7,11 +7,11 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <script>
 /* yangi versiya chiqsa, eski nusxa o'rniga yangisini yuklash */
-window.APPV='3';
+window.APPV='4';
 try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{
   if(j&&j.v&&j.v!==window.APPV&&sessionStorage.getItem('appv-reload')!==j.v){
     sessionStorage.setItem('appv-reload',j.v);
-    location.replace(location.pathname+'?v='+j.v+location.hash);
+    const q=new URLSearchParams(location.search);q.set('v',j.v);location.replace(location.pathname+'?'+q.toString()+location.hash);
   }}).catch(()=>{})}catch(e){}
 </script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -255,11 +255,11 @@ function render(){
   tick();
 }
 
-function saveCfg(){ls.set(LS,S);cSet(CK,{goal:S.goal,start:S.start})}
+function saveCfg(){ls.set(LS,S);cSet(CK,{goal:S.goal,start:S.start});report()}
 function setDay(ds,patch){
   const cur=Object.assign({},S.days[ds]||{},patch);
   if(!cur.s&&!cur.n&&!cur.m){delete S.days[ds];cDel([dk(ds)])}else{S.days[ds]=cur;cSet(dk(ds),cur)}
-  ls.set(LS,S);render();
+  ls.set(LS,S);render();report();
 }
 
 /* timer */
@@ -318,6 +318,27 @@ $('rcy').onclick=()=>{
   $('rc').classList.remove('on');render();
 };
 
+/* bot bilan bog'lanish: holatni yuborib turish (shaxsiy eslatmalar uchun) */
+const qsApi=new URLSearchParams(location.search).get('api');
+let API=null;
+try{API=qsApi||localStorage.getItem('t9091-api')}catch(e){API=qsApi}
+const okApi=u=>/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u||'');
+if(!okApi(API))API=null;
+if(API){try{localStorage.setItem('t9091-api',API)}catch(e){} if(cs&&qsApi)try{cs.setItem('api',API)}catch(e){}}
+let repT=null;
+function report(){
+  if(!tg||!tg.initData||!S.start)return;
+  clearTimeout(repT);
+  repT=setTimeout(()=>{
+    if(!API)return;
+    const st=stats();let last='';
+    Object.keys(S.days).forEach(d=>{if(S.days[d].s==='done'&&d>last)last=d});
+    const body={initData:tg.initData,start:S.start,goal:S.goal,last:last,streak:st.cur,done:st.done};
+    try{fetch(API,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)}).catch(()=>{})}catch(e){}
+  },1500);
+}
+if(!API&&cs){try{cs.getItem('api',(e,v)=>{if(!e&&okApi(v)){API=v;try{localStorage.setItem('t9091-api',v)}catch(x){} report()}})}catch(e){}}
+
 render();
 
 /* load from Telegram cloud */
@@ -342,7 +363,7 @@ if(cs){
         }
         if(--left===0){
           if(bad){status('Telegram’dan to‘liq yuklab bo‘lmadi, shu qurilmadagi nusxa ko‘rsatilmoqda.');return}
-          S=N;ls.set(LS,S);render();status(okMsg);
+          S=N;ls.set(LS,S);render();status(okMsg);report();
         }
       }));
     });
