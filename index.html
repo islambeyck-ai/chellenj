@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>90/90/1 chellenj</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121110);--ink:light-dark(#15140f,#f3f1ec);--mut:light-dark(#6b6862,#a19d95);--line:light-dark(#e6e3dd,#2c2a27);--soft:light-dark(#f4f2ee,#1c1b19);--red:light-dark(#e2412b,#ff5b42);--on:#fff;--miss:light-dark(#d9d5ce,#3a3734)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.band{padding:clamp(16px,3.5vw,48px) max(5vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+h1,h2,.num{font-family:Archivo,Inter,sans-serif}
+h1{font-size:clamp(32px,6vw,52px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.02em}
+h2{font-size:20px;margin:0 0 12px;font-weight:700}
+.hello{font-size:15px;color:var(--mut);margin:0 0 4px}
+.top{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:flex-end;justify-content:space-between}
+.goal{font-size:17px;color:var(--mut);margin:6px 0 0}
+.goal b{color:var(--ink);font-weight:600}
+.day{font-family:Archivo;font-weight:800;font-size:clamp(20px,3vw,28px);white-space:nowrap}
+.day span{color:var(--red)}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;margin-top:22px}
+.card{background:var(--soft);border-radius:18px;padding:20px}
+.timer{display:flex;flex-direction:column;gap:14px}
+.clock{font-family:Archivo;font-weight:800;font-size:clamp(56px,11vw,104px);line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.ring{height:10px;background:var(--line);border-radius:6px;overflow:hidden}
+.ring i{display:block;height:100%;width:0;background:var(--red);transition:width .4s}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button,.btn{font:600 16px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:12px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button.pri{background:var(--red);border-color:var(--red);color:var(--on)}
+button.ghost{border-color:var(--line)}
+button:focus-visible,input:focus-visible,.cell:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.hint{font-size:14px;color:var(--mut);margin:0}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.st{background:var(--soft);border-radius:18px;padding:16px 18px}
+.st .num{font-size:clamp(30px,5vw,42px);font-weight:800;line-height:1}
+.st small{display:block;color:var(--mut);font-size:14px;margin-top:6px}
+.st.big{grid-column:1/-1}
+.bar{height:8px;background:var(--line);border-radius:5px;margin-top:10px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:clamp(4px,.8vw,8px)}
+.cell{aspect-ratio:1;border-radius:clamp(6px,1vw,10px);border:1.5px solid var(--line);background:var(--bg);display:grid;place-items:center;font:600 clamp(11px,1.6vw,15px) Archivo,sans-serif;color:var(--mut);cursor:pointer;padding:0;min-height:0;position:relative}
+.cell.done{background:var(--red);border-color:var(--red);color:var(--on);transform:rotate(-2deg)}
+.cell.miss{background:repeating-linear-gradient(135deg,var(--miss) 0 3px,transparent 3px 7px);color:var(--mut)}
+.cell.today{border:2.5px solid var(--ink);color:var(--ink)}
+.cell.fut{opacity:.45;cursor:default}
+.cell.note::after{content:"";position:absolute;top:4px;right:4px;width:5px;height:5px;border-radius:50%;background:currentColor}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mut);margin-top:12px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px;border:1.5px solid var(--line)}
+.ed{display:none;margin-top:16px}.ed.on{display:block}
+label{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
+input,textarea{font:16px Inter,sans-serif;width:100%;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+textarea{min-height:70px;resize:vertical}
+.f2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;margin-bottom:12px}
+.setup{max-width:560px}
+.setup p{color:var(--mut)}
+.sync{font-size:13px;color:var(--mut)}
+details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.confirm{display:none;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}.confirm.on{display:flex}
+@media(max-width:700px){.hero{grid-template-columns:minmax(0,1fr)}.f2{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.ring i{transition:none}.cell.done{transform:none}}
+</style>
+</head>
+<body>
+<main>
+<section class="band" id="setup" hidden>
+  <div class="wrap setup">
+    <p class="hello" id="hello1"></p>
+    <h1>90/90/1 chellenji</h1>
+    <p>Har kuni ertalabki birinchi 90 daqiqani 90 kun davomida bitta eng muhim maqsadingizga bering. Boshlash uchun maqsad va boshlangan sanani kiriting.</p>
+    <form id="sf">
+      <div class="f2">
+        <div><label for="sg">Asosiy maqsad</label><input id="sg" required maxlength="120" placeholder="Masalan: ingliz tilini o‘rganish"></div>
+        <div><label for="sd">Boshlangan sana</label><input id="sd" type="date" required></div>
+      </div>
+      <button class="pri" type="submit">Boshlash</button>
+    </form>
+  </div>
+</section>
+
+<div id="app" hidden>
+<section class="band">
+  <div class="wrap">
+    <div class="top">
+      <div><p class="hello" id="hello2"></p><h1>90/90/1</h1><p class="goal">Maqsad: <b id="goal"></b></p></div>
+      <div class="day" id="dayno"></div>
+    </div>
+    <div class="hero">
+      <div class="card timer">
+        <h2 id="tt">Bugungi 90 daqiqa</h2>
+        <div class="clock" id="clock">90:00</div>
+        <div class="ring"><i id="ring"></i></div>
+        <div class="row">
+          <button class="pri" id="tStart">Boshlash</button>
+          <button id="tDone">Tugatdim</button>
+          <button class="ghost" id="tReset">Nolga</button>
+        </div>
+        <p class="hint" id="thint">Taymer tugaganda bugungi kun avtomatik belgilanadi.</p>
+      </div>
+      <div class="stats">
+        <div class="st"><div class="num" id="sDone">0</div><small>bajarilgan kun</small></div>
+        <div class="st"><div class="num" id="sStreak">0</div><small>joriy seriya</small></div>
+        <div class="st"><div class="num" id="sBest">0</div><small>eng uzun seriya</small></div>
+        <div class="st"><div class="num" id="sMin">0</div><small>jami soat</small></div>
+        <div class="st big"><div class="row" style="justify-content:space-between"><b id="sPct">0%</b><span class="hint" id="sLeft"></span></div><div class="bar"><i id="bar"></i></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap">
+    <h2>90 kunlik jadval</h2>
+    <div class="grid" id="grid"></div>
+    <div class="legend">
+      <span><i style="background:var(--red);border-color:var(--red)"></i>Bajarildi</span>
+      <span><i style="background:repeating-linear-gradient(135deg,var(--miss) 0 3px,transparent 3px 7px)"></i>O‘tkazib yuborildi</span>
+      <span><i style="border:2.5px solid var(--ink)"></i>Bugun</span>
+      <span>Kunni bosib, belgini yoki izohni o‘zgartiring</span>
+    </div>
+    <div class="card ed" id="ed">
+      <h2 id="edT"></h2>
+      <div class="f2">
+        <div><label for="edN">Izoh (nima qildingiz)</label><textarea id="edN" maxlength="500"></textarea></div>
+        <div><label for="edM">Daqiqa</label><input id="edM" type="number" min="0" max="600" inputmode="numeric"></div>
+      </div>
+      <div class="row">
+        <button class="pri" id="edDone">Bajarildi</button>
+        <button id="edMiss">Bajarilmadi</button>
+        <button class="ghost" id="edClr">Belgini olib tashlash</button>
+        <button class="ghost" id="edX">Yopish</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap">
+    <details>
+      <summary>Sozlamalar</summary>
+      <form id="cf" style="margin-top:10px">
+        <div class="f2">
+          <div><label for="cg">Asosiy maqsad</label><input id="cg" maxlength="120" required></div>
+          <div><label for="cd">Boshlangan sana</label><input id="cd" type="date" required></div>
+        </div>
+        <div class="row"><button type="submit">Saqlash</button><button type="button" class="ghost" id="rst">Hammasini o‘chirish</button></div>
+        <div class="confirm" id="rc"><span>Barcha belgilar o‘chadi. Ishonchingiz komilmi?</span><button type="button" class="pri" id="rcy">Ha, o‘chirish</button><button type="button" class="ghost" id="rcn">Yo‘q</button></div>
+      </form>
+    </details>
+    <p class="sync" id="sync">Ma’lumotlar shu qurilmada saqlanmoqda.</p>
+  </div>
+</section>
+</div>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const GOAL=90*60*1000;
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const addD=(s,i)=>{const d=parse(s);d.setDate(d.getDate()+i);return ymd(d)};
+const diff=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
+const MON=['yanvar','fevral','mart','aprel','may','iyun','iyul','avgust','sentabr','oktabr','noyabr','dekabr'];
+const nice=s=>{const d=parse(s);return d.getDate()+'-'+MON[d.getMonth()]};
+
+/* Telegram */
+const tg=window.Telegram&&window.Telegram.WebApp;
+const tgUser=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user;
+const cs=(tg&&tgUser&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.9'))?tg.CloudStorage:null;
+if(tg){
+  try{tg.ready();tg.expand();}catch(e){}
+  const applyTheme=()=>{document.documentElement.dataset.theme=tg.colorScheme==='dark'?'dark':'light';
+    try{tg.setHeaderColor(tg.colorScheme==='dark'?'#121110':'#ffffff');tg.setBackgroundColor(tg.colorScheme==='dark'?'#121110':'#ffffff')}catch(e){}};
+  if(tgUser)applyTheme();
+  try{tg.onEvent('themeChanged',applyTheme)}catch(e){}
+}
+const haptic=t=>{try{tg&&tg.HapticFeedback&&tg.HapticFeedback.notificationOccurred(t)}catch(e){}};
+if(tgUser&&tgUser.first_name){const h='Salom, '+tgUser.first_name+'!';$('hello1').textContent=h;$('hello2').textContent=h}
+
+/* local cache (per Telegram user) */
+const UID=tgUser?String(tgUser.id):'web';
+const LS='t9091-state-'+UID,LT='t9091-timer-'+UID;
+const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+/* Telegram cloud: key "cfg" = {goal,start}; key "d_YYYY-MM-DD" = {s,n,m} */
+const CK='cfg',dk=ds=>'d_'+ds;
+let pend=0;
+const status=t=>{$('sync').textContent=t};
+const okMsg='Ma’lumotlaringiz Telegram hisobingizga saqlanadi: istalgan telefon yoki kompyuterdagi Telegram’dan oching.';
+function cDone(err){pend--;if(err)status('Telegram’ga saqlab bo‘lmadi, hozircha shu qurilmada saqlandi.');else if(!pend)status(okMsg)}
+function cSet(k,v){if(!cs)return;pend++;try{cs.setItem(k,JSON.stringify(v),cDone)}catch(e){cDone(e)}}
+function cDel(keys){if(!cs||!keys.length)return;pend++;try{cs.removeItems(keys,cDone)}catch(e){cDone(e)}}
+
+let S=ls.get(LS)||{goal:'',start:'',days:{}};
+if(!S.days)S.days={};
+let T=ls.get(LT)||{run:false,at:0,acc:0,date:''};
+let sel=null;
+
+function today(){return ymd(new Date())}
+function idx(){return S.start?diff(S.start,today()):0}
+
+function stats(){
+  let done=0,mins=0,best=0,run=0;
+  const t=Math.min(idx(),89);
+  for(let i=0;i<90;i++){const d=S.days[addD(S.start,i)];if(d&&d.s==='done'){done++;mins+=+d.m||0;run++;best=Math.max(best,run)}else run=0}
+  let cur=0,i=t;
+  if(!(S.days[addD(S.start,i)]?.s==='done'))i--;
+  for(;i>=0;i--){if(S.days[addD(S.start,i)]?.s==='done')cur++;else break}
+  return{done,mins,best,cur};
+}
+
+function render(){
+  const has=!!(S.start&&S.goal);
+  $('setup').hidden=has;$('app').hidden=!has;
+  if(!has){if(!$('sd').value)$('sd').value=today();return}
+  const i=idx();
+  $('goal').textContent=S.goal;
+  $('dayno').innerHTML=i<0?'Boshlanishiga '+(-i)+' kun':i>89?'Chellenj yakunlandi':'Kun <span>'+(i+1)+'</span> / 90';
+  const st=stats();
+  $('sDone').textContent=st.done;$('sStreak').textContent=st.cur;$('sBest').textContent=st.best;
+  $('sMin').textContent=(st.mins/60).toFixed(st.mins%60?1:0);
+  const p=Math.round(st.done/90*100);
+  $('sPct').textContent=p+'% bajarildi';$('bar').style.width=p+'%';
+  const left=Math.max(0,89-Math.max(i,-1));
+  $('sLeft').textContent=i>89?'90 kun tugadi':left+' kun qoldi · tugash: '+nice(addD(S.start,89));
+  let h='';
+  for(let k=0;k<90;k++){
+    const ds=addD(S.start,k),d=S.days[ds];
+    let c='cell';
+    if(d?.s==='done')c+=' done';else if(d?.s==='miss'||(k<i&&!d))c+=' miss';
+    if(k===i)c+=' today';if(k>i)c+=' fut';if(d?.n)c+=' note';
+    h+='<button class="'+c+'" data-k="'+k+'" aria-label="'+(k+1)+'-kun, '+nice(ds)+'"'+(k>i?' tabindex="-1"':'')+'>'+(k+1)+'</button>';
+  }
+  $('grid').innerHTML=h;
+  $('cg').value=S.goal;$('cd').value=S.start;
+  tick();
+}
+
+function saveCfg(){ls.set(LS,S);cSet(CK,{goal:S.goal,start:S.start})}
+function setDay(ds,patch){
+  const cur=Object.assign({},S.days[ds]||{},patch);
+  if(!cur.s&&!cur.n&&!cur.m){delete S.days[ds];cDel([dk(ds)])}else{S.days[ds]=cur;cSet(dk(ds),cur)}
+  ls.set(LS,S);render();
+}
+
+/* timer */
+function el(){return T.acc+(T.run?Date.now()-T.at:0)}
+function tsave(){ls.set(LT,T)}
+function tick(){
+  if(T.date&&T.date!==today()&&!T.run){T={run:false,at:0,acc:0,date:''};tsave()}
+  const e=el(),r=Math.max(0,GOAL-e),s=Math.ceil(r/1000);
+  $('clock').textContent=pad(Math.floor(s/60))+':'+pad(s%60);
+  $('ring').style.width=Math.min(100,e/GOAL*100)+'%';
+  $('tStart').textContent=T.run?'Pauza':(e>0?'Davom etish':'Boshlash');
+  const td=S.days[today()];
+  $('thint').textContent=td?.s==='done'?'Bugungi kun bajarildi. Zo‘r!':'Taymer tugaganda bugungi kun avtomatik belgilanadi.';
+  if(T.run&&e>=GOAL){T.acc=GOAL;T.run=false;tsave();finish(90)}
+}
+function finish(m){
+  const i=idx();if(i<0||i>89)return;
+  setDay(today(),{s:'done',m:Math.max(m,+(S.days[today()]?.m)||0)});
+  haptic('success');
+}
+$('tStart').onclick=()=>{
+  if(T.run){T.acc=el();T.run=false}else{T.at=Date.now();T.run=true;T.date=today()}
+  tsave();tick();
+};
+$('tDone').onclick=()=>{const m=Math.round(el()/60000);T.acc=el();T.run=false;tsave();finish(m||90);};
+$('tReset').onclick=()=>{T={run:false,at:0,acc:0,date:''};tsave();tick()};
+setInterval(()=>{if(!$('app').hidden)tick()},1000);
+let lastDay=today();
+setInterval(()=>{if(today()!==lastDay){lastDay=today();render()}},60000);
+
+/* grid editor */
+$('grid').onclick=e=>{
+  const b=e.target.closest('.cell');if(!b||b.classList.contains('fut'))return;
+  const k=+b.dataset.k;sel=addD(S.start,k);
+  const d=S.days[sel]||{};
+  $('edT').textContent=(k+1)+'-kun · '+nice(sel);
+  $('edN').value=d.n||'';$('edM').value=d.m||'';
+  $('ed').classList.add('on');$('ed').scrollIntoView({block:'nearest',behavior:'smooth'});
+};
+const edVals=()=>({n:$('edN').value.trim(),m:Math.max(0,Math.min(600,+$('edM').value||0))});
+$('edDone').onclick=()=>{if(!sel)return;const v=edVals();setDay(sel,{s:'done',n:v.n,m:v.m||90});haptic('success');$('ed').classList.remove('on')};
+$('edMiss').onclick=()=>{if(!sel)return;const v=edVals();setDay(sel,{s:'miss',n:v.n,m:v.m});haptic('warning');$('ed').classList.remove('on')};
+$('edClr').onclick=()=>{if(!sel)return;delete S.days[sel];cDel([dk(sel)]);ls.set(LS,S);render();$('ed').classList.remove('on')};
+$('edX').onclick=()=>$('ed').classList.remove('on');
+
+/* setup + settings */
+$('sf').onsubmit=e=>{e.preventDefault();S.goal=$('sg').value.trim();S.start=$('sd').value;saveCfg();render()};
+$('cf').onsubmit=e=>{e.preventDefault();S.goal=$('cg').value.trim()||S.goal;S.start=$('cd').value||S.start;saveCfg();render()};
+$('rst').onclick=()=>$('rc').classList.add('on');
+$('rcn').onclick=()=>$('rc').classList.remove('on');
+$('rcy').onclick=()=>{
+  const keys=[CK].concat(Object.keys(S.days).map(dk));
+  S={goal:'',start:'',days:{}};T={run:false,at:0,acc:0,date:''};tsave();ls.set(LS,S);
+  if(cs){try{cs.getKeys((err,ks)=>{cDel(err||!ks?keys:ks)})}catch(e){cDel(keys)}}
+  $('rc').classList.remove('on');render();
+};
+
+render();
+
+/* load from Telegram cloud */
+if(cs){
+  status('Telegram’dan yuklanmoqda…');
+  try{
+    cs.getKeys((err,keys)=>{
+      if(err||!keys){status('Telegram’dan yuklab bo‘lmadi, shu qurilmadagi nusxa ko‘rsatilmoqda.');return}
+      if(!keys.length){
+        if(S.start){saveCfg();Object.keys(S.days).forEach(ds=>cSet(dk(ds),S.days[ds]))} /* first run: push local copy */
+        else status(okMsg);
+        return;
+      }
+      const chunks=[];for(let i=0;i<keys.length;i+=50)chunks.push(keys.slice(i,i+50));
+      const N={goal:'',start:'',days:{}};let left=chunks.length,bad=false;
+      chunks.forEach(ch=>cs.getItems(ch,(e2,vals)=>{
+        if(e2||!vals)bad=true;else for(const k in vals){
+          let v;try{v=JSON.parse(vals[k])}catch(x){continue}
+          if(!v)continue;
+          if(k===CK){N.goal=String(v.goal||'');N.start=String(v.start||'')}
+          else if(k.startsWith('d_'))N.days[k.slice(2)]=v;
+        }
+        if(--left===0){
+          if(bad){status('Telegram’dan to‘liq yuklab bo‘lmadi, shu qurilmadagi nusxa ko‘rsatilmoqda.');return}
+          S=N;ls.set(LS,S);render();status(okMsg);
+        }
+      }));
+    });
+  }catch(e){status('Ma’lumotlar shu qurilmada saqlanmoqda.')}
+}else{
+  status('Bu sahifani Telegram ichida oching: shunda ma’lumotlaringiz Telegram hisobingizga saqlanadi.');
+}
+}
+</script>
+</body>
+</html>
