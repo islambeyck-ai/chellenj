@@ -56,8 +56,11 @@ function doPost(e) {
 
 // Deploy qilgandan keyin bir marta ishga tushiring (yuqoridagi ro'yxatdan "setup" ni tanlab, Run).
 function setup() {
-  var url = ScriptApp.getService().getUrl();
+  // Deploy -> Manage deployments dagi /exec bilan tugaydigan manzil
+  var url = PropertiesService.getScriptProperties().getProperty('WEBAPP_URL') || ScriptApp.getService().getUrl();
+  Logger.log('URL: ' + url);
   var r = api_('setWebhook', { url: url, allowed_updates: ['message'], drop_pending_updates: true });
   api_('setMyCommands', { commands: [{ command: 'start', description: 'Chellenjni boshlash' }] });
   Logger.log(r.getContentText());
+  Logger.log(api_('getWebhookInfo', {}).getContentText());
 }
