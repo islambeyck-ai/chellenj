@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <script>
 /* yangi versiya chiqsa, eski nusxa o'rniga yangisini yuklash */
-window.APPV='4';
+window.APPV='5';
 try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{
   if(j&&j.v&&j.v!==window.APPV&&sessionStorage.getItem('appv-reload')!==j.v){
     sessionStorage.setItem('appv-reload',j.v);
@@ -255,7 +255,13 @@ function render(){
   tick();
 }
 
-function saveCfg(){ls.set(LS,S);cSet(CK,{goal:S.goal,start:S.start});report()}
+function saveCfg(){ls.set(LS,S);cSet(CK,{goal:S.goal,start:S.start});report();askWrite()}
+/* botga eslatma yuborishga ruxsat (bir marta so'raladi) */
+function askWrite(){
+  if(!tg||!tg.requestWriteAccess||!tg.isVersionAtLeast||!tg.isVersionAtLeast('6.9'))return;
+  try{if(localStorage.getItem('t9091-wa'))return;localStorage.setItem('t9091-wa','1')}catch(e){}
+  try{tg.requestWriteAccess(()=>{})}catch(e){}
+}
 function setDay(ds,patch){
   const cur=Object.assign({},S.days[ds]||{},patch);
   if(!cur.s&&!cur.n&&!cur.m){delete S.days[ds];cDel([dk(ds)])}else{S.days[ds]=cur;cSet(dk(ds),cur)}
@@ -321,7 +327,8 @@ $('rcy').onclick=()=>{
 /* bot bilan bog'lanish: holatni yuborib turish (shaxsiy eslatmalar uchun) */
 const qsApi=new URLSearchParams(location.search).get('api');
 let API=null;
-try{API=qsApi||localStorage.getItem('t9091-api')}catch(e){API=qsApi}
+const DEFAULT_API='';
+try{API=qsApi||localStorage.getItem('t9091-api')||DEFAULT_API}catch(e){API=qsApi||DEFAULT_API}
 const okApi=u=>/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u||'');
 if(!okApi(API))API=null;
 if(API){try{localStorage.setItem('t9091-api',API)}catch(e){} if(cs&&qsApi)try{cs.setItem('api',API)}catch(e){}}
