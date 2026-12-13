@@ -1,5 +1,6 @@
 // 90/90/1 chellenj boti — Google Apps Script versiyasi.
 // Ertalab 7:00 va kechqurun 19:00 (faqat bugun belgilamaganlarga) holatga qarab eslatma.
+// 90 daqiqalik taymer tugaganda (ilova yopiq bo'lsa ham) bot xabar beradi.
 // /start -> salom va "Chellenjni ochish" tugmasi (har xabarga faqat bir marta javob).
 // Mini App har bir obunachining holatini yuborib turadi, bot har kuni ertalab
 // shu holatga qarab shaxsiy eslatma yozadi. /stop eslatmani o'chiradi.
@@ -197,13 +198,50 @@ function handleProgress_(data) {
   setUser_(id, u);
 }
 
+// Taymer: Mini App boshlanganda tugash vaqtini yuboradi, pauza/nolga/tugatdim bo'lsa 0 yuboradi
+function handleTimer_(data) {
+  var user = checkInit_(data.initData);
+  if (!user || !user.id) return;
+  var t = {};
+  try { t = JSON.parse(props_().getProperty('timers') || '{}'); } catch (e) { t = {}; }
+  var endAt = Number(data.timer) || 0, id = String(user.id);
+  if (endAt > Date.now() && endAt < Date.now() + 2 * 3600 * 1000) t[id] = { e: endAt, n: user.first_name || '' };
+  else delete t[id];
+  props_().setProperty('timers', JSON.stringify(t));
+}
+
+// Har daqiqada ishlaydi: 90 daqiqasi tugaganlarga xabar yuboradi
+function timerCheck() {
+  var raw = props_().getProperty('timers');
+  if (!raw || raw === '{}') return;
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return;
+  try {
+    var t = JSON.parse(props_().getProperty('timers') || '{}'), now = Date.now(), changed = false;
+    Object.keys(t).forEach(function (id) {
+      if (t[id].e > now + 20000) return;
+      if (t[id].e > now - 3600 * 1000) {
+        var name = t[id].n ? t[id].n + ', ' : '';
+        api_('sendMessage', { chat_id: id,
+          text: '⏰ ' + name + '90 daqiqa tugadi! ✅\n\nZo‘r ish. Ilovani ochsangiz, bugungi kun avtomatik belgilanadi.',
+          reply_markup: button_() });
+      }
+      delete t[id]; changed = true;
+    });
+    if (changed) props_().setProperty('timers', JSON.stringify(t));
+  } finally { lock.releaseLock(); }
+}
+
 function doPost(e) {
   var lock = LockService.getScriptLock();
   try {
     lock.waitLock(10000);
     var data = JSON.parse(e.postData.contents);
 
-    if (data.initData) { handleProgress_(data); return ContentService.createTextOutput('ok'); }
+    if (data.initData) {
+      if (data.timer !== undefined) handleTimer_(data); else handleProgress_(data);
+      return ContentService.createTextOutput('ok');
+    }
 
     // Telegram bir xabarni qayta yuborishi mumkin: har biriga faqat bir marta javob
     var last = Number(props_().getProperty('LAST_UPDATE_ID') || 0);
@@ -318,9 +356,10 @@ function setup() {
   Logger.log(r.getContentText());
   ScriptApp.getProjectTriggers().forEach(function (t) {
     var f = t.getHandlerFunction();
-    if (f === 'dailyReminder' || f === 'eveningReminder') ScriptApp.deleteTrigger(t);
+    if (f === 'dailyReminder' || f === 'eveningReminder' || f === 'timerCheck') ScriptApp.deleteTrigger(t);
   });
+  ScriptApp.newTrigger('timerCheck').timeBased().everyMinutes(1).create();
   ScriptApp.newTrigger('dailyReminder').timeBased().everyDays(1).atHour(REMIND_HOUR).create();
   ScriptApp.newTrigger('eveningReminder').timeBased().everyDays(1).atHour(EVENING_HOUR).create();
-  Logger.log('Eslatmalar qo‘yildi: ertalab ' + REMIND_HOUR + ':00 va kechqurun ' + EVENING_HOUR + ':00');
+  Logger.log('Eslatmalar qo‘yildi: ertalab ' + REMIND_HOUR + ':00 va kechqurun ' + EVENING_HOUR + ':00, taymer har daqiqa tekshiriladi');
 }

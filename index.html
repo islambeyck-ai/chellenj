@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <script>
 /* yangi versiya chiqsa, eski nusxa o'rniga yangisini yuklash */
-window.APPV='6';
+window.APPV='7';
 try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{
   if(j&&j.v&&j.v!==window.APPV&&sessionStorage.getItem('appv-reload')!==j.v){
     sessionStorage.setItem('appv-reload',j.v);
@@ -111,6 +111,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
           <button class="pri" id="tStart">Boshlash</button>
           <button id="tDone">Tugatdim</button>
           <button class="ghost" id="tReset">Nolga</button>
+          <button class="ghost" id="tSnd" aria-pressed="true" title="Ovozli signal">🔔 Ovoz</button>
         </div>
         <p class="hint" id="thint">Taymer tugaganda bugungi kun avtomatik belgilanadi.</p>
       </div>
@@ -279,7 +280,28 @@ function tick(){
   $('tStart').textContent=T.run?'Pauza':(e>0?'Davom etish':'Boshlash');
   const td=S.days[today()];
   $('thint').textContent=td?.s==='done'?'Bugungi kun bajarildi. Zo‘r!':'Taymer tugaganda bugungi kun avtomatik belgilanadi.';
-  if(T.run&&e>=GOAL){T.acc=GOAL;T.run=false;tsave();finish(90)}
+  if(T.run&&e>=GOAL){T.acc=GOAL;T.run=false;tsave();beep('end');finish(90);sendTimer(0)}
+}
+/* ovoz va titrash */
+let AC=null,SND=true;
+try{SND=localStorage.getItem('t9091-snd')!=='0'}catch(e){}
+function sndUI(){$('tSnd').textContent=SND?'🔔 Ovoz':'🔕 Ovozsiz';$('tSnd').setAttribute('aria-pressed',SND?'true':'false')}
+sndUI();
+$('tSnd').onclick=()=>{SND=!SND;try{localStorage.setItem('t9091-snd',SND?'1':'0')}catch(e){}sndUI();if(SND){unlockAudio();beep('start')}};
+function unlockAudio(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}}
+function tone(f,t0,d){const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f;
+  g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(0.35,t0+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t0+d);
+  o.connect(g);g.connect(AC.destination);o.start(t0);o.stop(t0+d+0.05)}
+function beep(kind){
+  try{
+    if(kind==='end'){tg&&tg.HapticFeedback&&tg.HapticFeedback.notificationOccurred('success');try{navigator.vibrate&&navigator.vibrate([300,150,300,150,300])}catch(x){}}
+    else{tg&&tg.HapticFeedback&&tg.HapticFeedback.impactOccurred('heavy');try{navigator.vibrate&&navigator.vibrate(120)}catch(x){}}
+  }catch(e){}
+  if(!SND)return;
+  try{unlockAudio();if(!AC)return;const t=AC.currentTime+0.05;
+    if(kind==='end'){[0,0.45,0.9].forEach((k,i)=>{tone(880,t+k,0.35);tone(1320,t+k+0.12,0.3)})}
+    else{tone(660,t,0.18);tone(990,t+0.2,0.28)}
+  }catch(e){}
 }
 function finish(m){
   const i=idx();if(i<0||i>89)return;
@@ -287,11 +309,12 @@ function finish(m){
   haptic('success');
 }
 $('tStart').onclick=()=>{
-  if(T.run){T.acc=el();T.run=false}else{T.at=Date.now();T.run=true;T.date=today()}
+  if(T.run){T.acc=el();T.run=false;sendTimer(0)}
+  else{T.at=Date.now();T.run=true;T.date=today();if(el()<GOAL){beep('start');sendTimer(Date.now()+GOAL-el())}}
   tsave();tick();
 };
-$('tDone').onclick=()=>{const m=Math.round(el()/60000);T.acc=el();T.run=false;tsave();finish(m||90);};
-$('tReset').onclick=()=>{T={run:false,at:0,acc:0,date:''};tsave();tick()};
+$('tDone').onclick=()=>{const m=Math.round(el()/60000);T.acc=el();T.run=false;tsave();finish(m||90);sendTimer(0)};
+$('tReset').onclick=()=>{const was=T.run;T={run:false,at:0,acc:0,date:''};tsave();tick();if(was)sendTimer(0)};
 setInterval(()=>{if(!$('app').hidden)tick()},1000);
 let lastDay=today();
 setInterval(()=>{if(today()!==lastDay){lastDay=today();render()}},60000);
@@ -343,6 +366,11 @@ function report(){
     const body={initData:tg.initData,start:S.start,goal:S.goal,last:last,streak:st.cur,done:st.done};
     try{fetch(API,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)}).catch(()=>{})}catch(e){}
   },1500);
+}
+/* taymer tugash vaqtini botga aytish: ilova yopiq bo'lsa ham bot xabar beradi */
+function sendTimer(endAt){
+  if(!tg||!tg.initData||!API)return;
+  try{fetch(API,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({initData:tg.initData,timer:Math.round(endAt)||0})}).catch(()=>{})}catch(e){}
 }
 if(!API&&cs){try{cs.getItem('api',(e,v)=>{if(!e&&okApi(v)){API=v;try{localStorage.setItem('t9091-api',v)}catch(x){} report()}})}catch(e){}}
 
