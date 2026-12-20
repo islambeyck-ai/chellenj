@@ -273,13 +273,14 @@ function setDay(ds,patch){
 function el(){return T.acc+(T.run?Date.now()-T.at:0)}
 function tsave(){ls.set(LT,T)}
 function tick(){
-  if(T.date&&T.date!==today()&&!T.run){T={run:false,at:0,acc:0,date:''};tsave()}
+  /* kun almashganda taymerni faqat seans tugagan, bo'sh yoki eskirgan bo'lsa tozalaymiz; yarim tunda pauza qilingan seans saqlanadi */
+  if(T.date&&T.date!==today()&&!T.run&&(el()>=GOAL||el()===0||diff(T.date,today())>1)){T={run:false,at:0,acc:0,date:''};tsave()}
   const e=el(),r=Math.max(0,GOAL-e),s=Math.ceil(r/1000);
   $('clock').textContent=pad(Math.floor(s/60))+':'+pad(s%60);
   $('ring').style.width=Math.min(100,e/GOAL*100)+'%';
   $('tStart').textContent=T.run?'Pauza':(e>0?'Davom etish':'Boshlash');
-  const td=S.days[today()];
-  $('thint').textContent=td?.s==='done'?'Bugungi kun bajarildi. Zo‘r!':'Taymer tugaganda bugungi kun avtomatik belgilanadi.';
+  const sd=sessDay(),other=sd!==today(),td=S.days[sd];
+  $('thint').textContent=td?.s==='done'?(other?nice(sd)+' kuni bajarildi. Zo‘r!':'Bugungi kun bajarildi. Zo‘r!'):(other?'Seans '+nice(sd)+' kuni boshlangan: taymer tugaganda o‘sha kun belgilanadi.':'Taymer tugaganda bugungi kun avtomatik belgilanadi.');
   if(T.run&&e>=GOAL){T.acc=GOAL;T.run=false;tsave();beep('end');finish(90);sendTimer(0)}
 }
 /* ovoz va titrash */
@@ -303,14 +304,16 @@ function beep(kind){
     else{tone(660,t,0.18);tone(990,t+0.2,0.28)}
   }catch(e){}
 }
+/* seans qaysi kunda boshlangan bo'lsa (Start bosilgan kun), natija o'sha kunga yoziladi */
+function sessDay(){return (T.date&&(T.run||el()>0))?T.date:today()}
 function finish(m){
-  const i=idx();if(i<0||i>89)return;
-  setDay(today(),{s:'done',m:Math.max(m,+(S.days[today()]?.m)||0)});
+  const ds=sessDay(),i=S.start?diff(S.start,ds):-1;if(i<0||i>89)return;
+  setDay(ds,{s:'done',m:Math.max(m,+(S.days[ds]?.m)||0)});
   haptic('success');
 }
 $('tStart').onclick=()=>{
   if(T.run){T.acc=el();T.run=false;sendTimer(0)}
-  else{T.at=Date.now();T.run=true;T.date=today();if(el()<GOAL){beep('start');sendTimer(Date.now()+GOAL-el())}}
+  else{if(!T.date||el()===0)T.date=today();T.at=Date.now();T.run=true;if(el()<GOAL){beep('start');sendTimer(Date.now()+GOAL-el())}}
   tsave();tick();
 };
 $('tDone').onclick=()=>{const m=Math.round(el()/60000);T.acc=el();T.run=false;tsave();finish(m||90);sendTimer(0)};
