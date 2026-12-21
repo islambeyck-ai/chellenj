@@ -7,7 +7,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <script>
 /* yangi versiya chiqsa, eski nusxa o'rniga yangisini yuklash */
-window.APPV='7';
+window.APPV='9';
 try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{
   if(j&&j.v&&j.v!==window.APPV&&sessionStorage.getItem('appv-reload')!==j.v){
     sessionStorage.setItem('appv-reload',j.v);
@@ -166,6 +166,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
       </form>
     </details>
     <p class="sync" id="sync">Ma’lumotlar shu qurilmada saqlanmoqda.</p>
+    <p class="sync" id="ver" style="opacity:.6">Ilova versiyasi: 9</p>
   </div>
 </section>
 </div>
