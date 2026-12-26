@@ -1,0 +1,349 @@
+{
+const T=window.T,A1=window.A1,GLOSS=window.GLOSS;
+const app=document.getElementById('app');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const f=(s,o)=>s.replace(/\{(\w+)\}/g,(m,k)=>k in o?o[k]:m);
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const pick=(a,n)=>a[n%a.length];
+const day=(n=0)=>{const d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+
+/* ---------- so'zlar: kalit "der Tisch" ---------- */
+const W={},LK=Object.keys(A1).map(Number);
+for(const L of LK)A1[L].keys=A1[L].words.map(([a,w,pl,uz,note])=>{const k=a+' '+w;W[k]={k,a,w,pl,uz,note,L};return k});
+
+/* artikl qoidalari: faqat artikl qoidaga mos kelsa ko'rsatiladi */
+const RULES=[
+  [/(ung|heit|keit|schaft|tät|tion|sion)$/,'die',e=>`-${e} bilan tugasa, die`],
+  [/(chen|lein)$/,'das',e=>`-${e} bilan tugasa, doim das`],
+  [/.{3}(ei)$/,'die',()=>'-ei bilan tugasa, die'],
+  [/(ismus|ling)$/,'der',e=>`-${e} bilan tugasa, der`],
+  [/(um|ment)$/,'das',e=>`-${e} bilan tugasa, ko‘pincha das`],
+  [/(e)$/,'die',()=>'-e bilan tugasa, ko‘pincha die'],
+  [/.{3}(er)$/,'der',()=>'-er bilan tugasa, ko‘pincha der'],
+];
+function rule(x){
+  if(x.note)return x.note;
+  for(const[re,a,t]of RULES){const m=x.w.match(re);if(m)return a===x.a?t(m[1]):''}
+  return '';
+}
+
+/* ---------- Telegram ---------- */
+const tg=window.Telegram&&window.Telegram.WebApp,user=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user;
+const v=n=>{try{return!!tg&&tg.isVersionAtLeast(n)}catch(e){return false}};
+const cloud=user&&v('6.9')?tg.CloudStorage:null;
+if(user){
+  const theme=()=>{const d=tg.colorScheme==='dark';document.documentElement.dataset.theme=d?'dark':'light';
+    try{tg.setHeaderColor(d?'#15140f':'#ffffff');tg.setBackgroundColor(d?'#15140f':'#ffffff')}catch(e){}};
+  try{tg.ready();tg.expand();if(v('7.7'))tg.disableVerticalSwipes();theme();tg.onEvent('themeChanged',theme);if(v('6.1'))tg.BackButton.onClick(()=>back())}catch(e){}
+}
+const buzz=t=>{try{if(user&&v('6.1'))t==='tap'?tg.HapticFeedback.impactOccurred('light'):tg.HapticFeedback.notificationOccurred(t)}catch(e){}};
+
+/* ---------- natijalarni saqlash: har Lektion alohida ----------
+   w: {kalit:{a:1 artikli topilmagan, t:1 tarjimasi topilmagan, m:1 yod bo'lgan, d:takrorlash kuni, iv:oraliq}}
+   r: {raund:{ok,n}}   s: {raund:tugallanmagan mashq}   u: vaqt */
+const LS='artikl-'+(user?user.id:'web')+'-';
+const S={};
+const blank=()=>({w:{},r:{},s:{},u:0});
+const fix=o=>o&&typeof o==='object'&&o.w&&o.r&&o.s?o:null;
+for(const L of LK){let o=null;try{o=fix(JSON.parse(localStorage.getItem(LS+L)))}catch(e){}S[L]=o||blank()}
+const dirty=new Set();let ct=0;
+function save(L){
+  S[L].u=Date.now();
+  try{localStorage.setItem(LS+L,JSON.stringify(S[L]))}catch(e){}
+  if(cloud){dirty.add(L);clearTimeout(ct);ct=setTimeout(flush,1200)}
+}
+function flush(){
+  clearTimeout(ct);
+  for(const L of dirty){
+    let j=JSON.stringify(S[L]);if(j.length>4096)j=JSON.stringify({...S[L],s:{}});
+    try{cloud.setItem('l'+L,j,()=>{})}catch(e){}
+  }
+  dirty.clear();
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&cloud)flush()});
+const st=k=>S[W[k].L].w[k]||(S[W[k].L].w[k]={});
+const get=k=>S[W[k].L].w[k]||{};
+const known=L=>A1[L].keys.filter(k=>get(k).m).length;
+const all=()=>Object.keys(W);
+const due=()=>all().filter(k=>{const o=get(k);return o.d&&o.d<=day()});
+const bad=t=>all().filter(k=>get(k)[t]);
+
+function markWrong(k){const o=st(k);o.a=1;delete o.m;o.iv=1;o.d=day(1)}
+function markRight(k){
+  const o=st(k);delete o.a;o.m=1;
+  if(!o.d||o.d<=day()){o.iv=!o.iv||o.iv<7?7:Math.min(60,o.iv*2);o.d=day(o.iv)}
+}
+
+/* ---------- talaffuz ---------- */
+const synth=window.speechSynthesis;
+let voice=null;
+const findVoice=()=>{try{voice=synth.getVoices().find(x=>/^de/i.test(x.lang))||null}catch(e){}};
+if(synth){findVoice();try{synth.addEventListener('voiceschanged',findVoice)}catch(e){}}
+function speak(t){try{synth.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='de-DE';if(voice)u.voice=voice;u.rate=.88;synth.speak(u)}catch(e){}}
+
+/* ---------- belgilar ---------- */
+const ico=d=>`<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I={back:ico('<path d="M15 5l-7 7 7 7"/>'),go:ico('<path d="M9 5l7 7-7 7"/>'),lock:ico('<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 018 0v3"/>'),
+  say:ico('<path d="M4 10v4h3l5 4V6L7 10z" fill="currentColor"/><path d="M16 9.2a4 4 0 010 5.6M18.6 6.6a8 8 0 010 10.8"/>')};
+/* savat: ichida nechta so'z bo'lsa, shuncha qog'oz ko'rinadi (4 tagacha) */
+function basket(n){
+  const slips=[[24,-10],[50,7],[37,-3],[60,14]].slice(0,Math.min(n,4)).map(([x,r])=>`<rect x="${x}" y="7" width="20" height="30" rx="4" fill="var(--sun)" stroke="var(--ink)" stroke-width="2" transform="rotate(${r} ${x+10} 22)"/>`).join('');
+  return `<svg viewBox="0 0 104 82" aria-hidden="true">${slips}
+<path d="M13 32h78l-8 42a7 7 0 01-7 6H28a7 7 0 01-7-6z" fill="currentColor"/>
+<path d="M17 46h70M20 60h64M30 37l5 43M44 37l2 43M60 37l-2 43M74 37l-5 43" stroke="var(--bg)" stroke-width="2" opacity=".38" fill="none"/>
+<rect x="7" y="25" width="90" height="12" rx="6" fill="currentColor"/><rect x="7" y="25" width="90" height="12" rx="6" fill="#fff" opacity=".22"/>
+<circle cx="52" cy="58" r="17" fill="var(--bg)"/><text x="52" y="66" text-anchor="middle" font-family="Lexend,sans-serif" font-size="23" font-weight="800" fill="var(--ink)">${n}</text></svg>`;
+}
+const sayBtn=t=>synth?`<button class="say" data-act="say" data-t="${esc(t)}" aria-label="${T.listen}">${I.say}</button>`:'';
+const row=k=>{const x=W[k];return `<div class="w"><span><b class="at ${x.a}">${x.a}</b> ${esc(x.w)}</span><em>${esc(x.uz)}</em>${synth?`<button class="ic" data-act="say" data-t="${esc(k)}" aria-label="${T.listen}: ${esc(k)}">${I.say}</button>`:''}</div>`};
+const dots='<span class="dots"><i></i><i></i><i></i></span>';
+const size=n=>Math.min(46,Math.floor((Math.min(innerWidth,620)-72)/(n*.6+1.2)));
+
+/* ---------- sahifalar ---------- */
+let view={n:'home'},P=null,lock=0,timers=[];
+const later=(fn,ms)=>timers.push(setTimeout(fn,ms));
+let shown=0;
+function go(x){shown=Date.now();timers.forEach(clearTimeout);timers=[];view=x;closeTip();render();scrollTo(0,0);
+  try{if(user&&v('6.1'))x.n==='home'?tg.BackButton.hide():tg.BackButton.show()}catch(e){}}
+function back(){
+  const n=view.n;
+  if(n==='play'||n==='intro'||n==='result'){const L=P&&P.L,from=P&&P.from;P=null;return go(L?{n:'lek',L}:{n:from||'home'})}
+  go(n==='lek'?{n:'level'}:{n:'home'});
+}
+const topbar=x=>`<div class="in top"><button class="ic" data-act="back" aria-label="${T.back}">${I.back}</button>${x||''}</div>`;
+const V={
+  home(){
+    const n=all().length,ok=all().filter(k=>get(k).m).length,d=due().length,m=new Set([...bad('a'),...bad('t')]).size;
+    return `<header class="hero"><div class="in"><div class="fan" aria-hidden="true"><div class="der"><b>der</b>Tisch</div><div class="das"><b>das</b>Bett</div><div class="die"><b>die</b>Lampe</div></div>
+<h1>${T.home.title}</h1><p>${T.home.sub}</p></div></header>
+<div class="in stack"><button class="lv" data-act="level"><b>A1</b><span>${f(T.home.known,{ok,n})}<span class="bar"><i style="width:${ok/n*100}%"></i></span></span>${I.go}</button>
+<div class="locks">${['A2','B1','B2'].map(x=>`<div class="lock"><div><b>${x}</b>${I.lock}</div><span>${T.home.soon}</span></div>`).join('')}</div>
+<div>${d?`<button class="line" data-act="review"><span><b>${T.home.review}</b><span class="mut">${f(T.home.reviewSub,{n:d})}</span></span><span class="count">${d}</span></button>`:''}
+<button class="line" data-act="mist"><span><b>${T.home.mistakes}</b><span class="mut">${m?f(T.home.mistakesSub,{n:m}):T.home.mistakesNone}</span></span><span class="count${m?'':' z'}">${m}</span></button></div>
+${window.SAMPLE?`<p class="mut">${T.sample}</p>`:''}</div>`;
+  },
+  level(){
+    let h='';
+    for(let L=1;L<=window.LEKTIONEN;L++){
+      const x=A1[L];
+      h+=x?`<button class="line" data-act="lek" data-l="${L}"><span class="num">${L}</span><span><b>Lektion ${L} · ${esc(x.topic)}</b><span class="bar"><i style="width:${known(L)/x.keys.length*100}%"></i></span></span><span class="mut">${known(L)}/${x.keys.length}</span></button>`
+        :`<div class="line off"><span class="num">${L}</span><span>Lektion ${L}<br><span class="mut">${T.level.empty}</span></span></div>`;
+    }
+    return `<header class="head">${topbar()}<div class="in"><h1>${T.level.title}</h1><p>${T.level.sub}</p></div></header><div class="in list">${h}</div>`;
+  },
+  lek(){
+    const L=view.L,x=A1[L],s=S[L],now=[1,2,3].find(r=>!s.r[r]);
+    return `<header class="head">${topbar()}<div class="in"><h1>Lektion ${L}: ${esc(x.topic)}</h1><p>${f(T.home.known,{ok:known(L),n:x.keys.length})}</p></div></header><div class="in stack">
+${[1,2,3].map(r=>{const t=T.rounds[r],q=s.s[r],d=s.r[r];if(r===3&&!x.test.length)return '';
+  return `<button class="rd${r===now?' now':''}" data-act="play" data-r="${r}"><span><span class="mut">${f(T.round,{n:r})}</span><b>${t.name}</b><span class="mut">${q?`${T.resume}: ${q.i+1}/${q.q.length}`:t.sub}</span></span><span>${d&&!q?`<span class="sc">${d.ok}/${d.n}</span>`:`<span class="go">${I.go}</span>`}</span></button>`}).join('')}
+<details><summary>${T.allWords} (${x.keys.length})</summary>${x.keys.map(row).join('')}</details></div>`;
+  },
+  mist(){
+    const g=['a','t'].map(t=>[t,bad(t)]);
+    return `<header class="head">${topbar()}<div class="in"><h1>${T.mistakes.title}</h1></div></header><div class="in stack">${g.every(x=>!x[1].length)?`<p>${T.mistakes.empty}</p>`:
+      `<p class="mut">${T.mistakes.note}</p>`+g.filter(x=>x[1].length).map(([t,ks])=>`<section><h2>${T.mistakes[t]} (${ks.length})</h2><div style="margin:10px 0 14px">${ks.map(row).join('')}</div><button class="btn sun" data-act="fixm" data-t="${t}">${T.mistakes.go}</button></section>`).join('')}</div>`;
+  },
+  /* raund oldidan ~2 soniya turadigan ekran, bossa o'tib ketadi */
+  intro(){
+    return `<div class="intro" role="button" tabindex="0" data-act="skip"><div class="in"><b>${P.r}</b><h2>${f(T.round,{n:P.r}).toUpperCase()}</h2><h1>${T.rounds[P.r].name}</h1><p>${f(T.rounds[P.r].intro,{n:P.q.length})}</p></div></div>`;
+  },
+  play(){return P.r===1?cards():P.r===2?quiz():test()},
+  result(){
+    const n=P.q.length,ok=P.res.filter(Boolean).length,pc=ok/n*100,miss=P.q.filter((_,i)=>!P.res[i]);
+    const lv=T.result.levels.find(x=>pc>=x.min),nx=P.L&&P.r<3&&(P.r+1<3||A1[P.L].test.length)?P.r+1:0;
+    const ks=P.r===3?[...new Set(miss.map(i=>keyOf(A1[P.L].test[i])))]:miss;
+    return `<header class="res">${topbar()}<div class="in"><div class="big" role="img" aria-label="${f(T.result.score,{n,ok})}">${ok}<small>/${n}</small></div><div class="strip" aria-hidden="true">${P.res.map(x=>`<i${x?'':' class="x"'}></i>`).join('')}</div><p class="say2">${pick(lv.say,P.seed)}</p></div></header>
+<div class="in stack">${miss.length?`<button class="btn" data-act="retry">${f(T.result.retry,{n:miss.length})}</button>`:''}
+${nx?`<button class="btn ${miss.length?'sec':'sun'}" data-act="play" data-r="${nx}">${f(T.result.next,{n:nx,w:T.rounds[nx].name})}</button>`:P.L&&A1[P.L+1]?`<button class="btn ${miss.length?'sec':'sun'}" data-act="lek" data-l="${P.L+1}">${T.result.nextL}</button>`:''}
+<button class="btn sec" data-act="back">${P.L?T.result.back:T.result.home}</button>
+${ks.length?`<section><h2 style="margin:10px 0 8px">${T.result.missed}</h2>${ks.map(row).join('')}${P.r===2?`<p class="mut" style="margin-top:10px">${T.result.later}</p>`:''}</section>`:''}</div>`;
+  },
+};
+function render(){app.innerHTML=V[view.n]()}
+
+/* ---------- mashqni boshlash ---------- */
+const keyOf=t=>A1[P.L].keys.find(k=>W[k].w===t[2]);
+/* P: {L,r,q,i,res,retry,from}. L=0 bo'lsa, xatolar yoki takrorlash mashqi (saqlanmaydi) */
+function start(L,r,q,extra){
+  P={L,r,q,i:0,res:[],seed:Math.floor(Math.random()*99),step:0,streak:0,...extra};
+  keep();L&&!P.retry?intro():go({n:'play'});
+}
+const INTRO=2200;
+function intro(){go({n:'intro'});later(()=>{if(view.n==='intro')go({n:'play'})},INTRO)}
+function keep(){
+  if(!P.L)return;
+  const s=S[P.L].s;
+  if(P.i>=P.q.length)delete s[P.r];else s[P.r]={q:P.q,i:P.i,res:P.res,retry:P.retry?1:0};
+  save(P.L);
+}
+function open(L,r){
+  const x=A1[L],s=S[L].s[r];
+  const valid=r===3?i=>!!x.test[i]:k=>x.keys.includes(k);
+  if(s&&s.q.every(valid)&&s.i<s.q.length){P={L,r,q:s.q,i:s.i,res:s.res,retry:!!s.retry,seed:s.i,step:0,streak:0};return intro()}
+  start(L,r,r===1?x.keys.slice():r===2?shuffle(x.keys):shuffle(x.test.map((_,i)=>i)));
+}
+function advance(ok){
+  P.res[P.i]=ok?1:0;P.i++;P.step=0;P.ans=null;
+  if(P.i>=P.q.length){
+    if(P.L&&!P.retry)S[P.L].r[P.r]={ok:P.res.filter(Boolean).length,n:P.q.length};
+    keep();return go({n:'result'});
+  }
+  keep();timers.forEach(clearTimeout);timers=[];closeTip();render();
+}
+const progbar=()=>topbar(`<div class="pg"><div class="cnt">${P.L?f(T.round,{n:P.r})+' · '+T.rounds[P.r].name+' · ':''}${P.i+1}/${P.q.length}</div><div class="prog"><i style="width:${P.i/P.q.length*100}%"></i></div></div>`);
+
+/* ---------- 1-raund: kartochka va savatlar ---------- */
+function binCount(b){return (P.bins||[]).filter(x=>x===b).length}
+function cards(){
+  const x=W[P.q[P.i]],z=P.step;
+  return progbar()+`<div class="in play"><div class="card drag in2" id="card" role="button" tabindex="0" data-act="flip">${cardIn(x,z)}</div>
+<p class="mut hint" id="hint" aria-live="polite">${T.hint[z]}</p>
+<div class="bins">${['a','t','ok'].map(b=>`<button class="bin ${b}${z<(b==='a'?1:2)?' dim':''}" data-act="bin" data-b="${b}">${basket(binCount(b))}<span>${T.bins[b]}</span></button>`).join('')}</div>
+<button class="link" data-act="undo"${P.prev?'':' style="visibility:hidden"'}>${T.undo}</button></div>`;
+}
+const cardIn=(x,z)=>`${z?sayBtn(x.k):''}<div class="wd" style="font-size:${size(x.k.length)}px"><span class="pill ${x.a}${z?' on':''}">${z?x.a:dots}</span><span>${esc(x.w)}</span></div>
+<div class="uz" style="min-height:31px">${z>1?esc(x.uz):''}</div>${z>1&&rule(x)?`<div class="rule">${esc(rule(x))}</div>`:''}`;
+function flip(){
+  if(P.step>=2)return;P.step++;buzz('tap');
+  const c=document.getElementById('card');c.innerHTML=cardIn(W[P.q[P.i]],P.step);
+  document.getElementById('hint').textContent=T.hint[P.step];
+  app.querySelectorAll('.bin').forEach(b=>b.classList.toggle('dim',P.step<(b.dataset.b==='a'?1:2)));
+}
+function toBin(b,el){
+  if(lock)return;
+  if(P.step<(b==='a'?1:2)){document.getElementById('hint').textContent=T.openFirst;buzz('warning');return resetCard()}
+  const k=P.q[P.i],o=st(k);
+  P.prev={k,o:{...o}};
+  if(b==='a'){o.a=1;delete o.m;o.d=o.d&&o.d<day(1)?o.d:day(1)}else if(b==='t'){o.t=1;o.d=o.d&&o.d<day(1)?o.d:day(1)}else delete o.t;
+  if(!P.L)save(W[k].L);
+  (P.bins=P.bins||[]).push(b);buzz(b==='ok'?'success':'tap');
+  const c=document.getElementById('card'),r=c.getBoundingClientRect(),t=el.getBoundingClientRect();
+  const base=c.dx||c.dy?[c.dx,c.dy]:[0,0];
+  c.classList.remove('in2');c.classList.add('fly');
+  c.style.transform=`translate(${base[0]+t.left+t.width/2-r.left-r.width/2}px,${base[1]+t.top+20-r.top-r.height/2}px) scale(.12)`;c.style.opacity='.3';
+  lock=1;setTimeout(()=>{lock=0;if(view.n==='play'&&P&&P.q[P.i]===k)advance(b==='ok')},250);
+}
+function undo(){
+  if(!P.prev||lock)return;
+  const{k,o}=P.prev;S[W[k].L].w[k]=o;P.prev=null;P.i--;P.res.pop();P.bins.pop();P.step=0;keep();if(!P.L)save(W[k].L);render();
+}
+/* surish */
+let D=null,noClick=0;
+const resetCard=()=>{const c=document.getElementById('card');if(c){c.style.transform='';c.dx=c.dy=0}};
+const binAt=(x,y)=>[...app.querySelectorAll('.bin')].find(b=>{const r=b.getBoundingClientRect();return x>=r.left-4&&x<=r.right+4&&y>=r.top-24});
+app.addEventListener('pointerdown',e=>{
+  const c=e.target.closest('.drag');if(!c||e.target.closest('.say')||lock||!e.isPrimary)return;
+  D={c,x:e.clientX,y:e.clientY,m:false};
+});
+addEventListener('pointermove',e=>{
+  if(!D||!e.isPrimary)return;const x=e.clientX-D.x,y=e.clientY-D.y;
+  if(!D.m&&Math.hypot(x,y)<9)return;
+  if(!D.m){D.m=true;D.c.classList.remove('in2');D.c.style.transition='none';D.c.style.zIndex=3;try{D.c.setPointerCapture(e.pointerId)}catch(_){}
+    const r=D.c.getBoundingClientRect();D.c.style.transformOrigin=`${D.x-r.left}px ${D.y-r.top}px`}
+  D.c.style.transform=`translate(${x}px,${y}px) scale(.34) rotate(${Math.max(-10,Math.min(10,x/16))}deg)`;
+  const h=binAt(e.clientX,e.clientY);app.querySelectorAll('.bin').forEach(b=>b.classList.toggle('hit',b===h));
+});
+function drop(e){
+  if(!D||!e.isPrimary)return;const d=D;D=null;if(!d.m)return;
+  noClick=Date.now();d.c.style.transition='';
+  app.querySelectorAll('.bin').forEach(b=>b.classList.remove('hit'));
+  const h=e.type==='pointerup'&&binAt(e.clientX,e.clientY);
+  if(h){d.c.style.transformOrigin='';toBin(h.dataset.b,h)}else resetCard();
+}
+addEventListener('pointerup',drop);addEventListener('pointercancel',drop);
+
+/* ---------- 2-raund va 3-raund: javob tanlash ----------
+   P.step: 0 savol, 1 karta yashil/qizil yonib turibdi, 2 to'g'ri javob va izoh */
+const FLASH=850;
+function feedback(){return P.ok?(T.streak[P.streak]||pick(T.right,P.seed+P.i)):P.step===2?T.wrong:''}
+const cls=()=>P.step===1?(P.ok?' good':' bad'):P.step===0?' in2':'';
+const fb=()=>P.step&&feedback()?`<div class="fb" role="status">${esc(feedback())}</div>`:'';
+const nextBtn=`<button class="btn" data-act="next">${T.next}</button>`;
+function quiz(){
+  const x=W[P.q[P.i]],z=P.step;
+  return progbar()+`<div class="in play"><div class="card${cls()}">${fb()}${z===2?sayBtn(x.k):''}
+<div class="wd" style="font-size:${size(x.k.length)}px"><span class="pill ${x.a}${z===2?' on':''}">${z===0?dots:z===1?P.ans:x.a}</span><span>${esc(x.w)}</span></div>
+${z===2?`<div class="uz">${esc(x.uz)}</div><div class="more">${x.pl?f(T.plural,{w:'die '+esc(x.pl)}):T.noPlural}</div>${rule(x)||!P.ok?`<div class="rule">${esc(rule(x)||T.noRule)}</div>`:''}`:''}</div>
+<div class="opts">${z===2?nextBtn:['der','die','das'].map(a=>`<button class="opt ${a}" data-act="ans" data-a="${a}">${a}</button>`).join('')}</div></div>`;
+}
+const CASE={nom:['der','die','das'],akk:['der','den','die','das'],dat:['der','den','dem','das']};
+function why(q,x){
+  if(q[3]==='nom')return `${x.k}: gapning egasi, artikl o‘zgarmaydi`;
+  const c=q[3]==='akk'?'Akkusativ':'Dativ';
+  return `${q[4]} + ${c}: ${x.a===q[1]?`${x.a} o‘zgarmaydi`:`${x.a} → ${q[1]}`}`;
+}
+function test(){
+  const q=A1[P.L].test[P.q[P.i]],x=W[keyOf(q)],z=P.step;
+  const words=q[0].split(' ').map((t,i)=>{
+    if(t==='_'){let s=z===1?P.ans:q[1];if(i===0)s=s[0].toUpperCase()+s.slice(1);return `<span class="pill ${x.a}${z===2?' on':''}">${z?s:dots}</span>`}
+    const[,w,p]=t.match(/^([\p{L}]+)(.*)$/u);return `<span class="tok" role="button" tabindex="0" data-act="tip" data-w="${esc(w)}">${esc(w)}</span>${esc(p)}`}).join(' ');
+  const full=q[0].replace('_',q[1]).replace(/^./,c=>c.toUpperCase());
+  return progbar()+`<div class="in play"><div class="card${cls()}">${fb()}${z===2?sayBtn(full):''}<div class="sen">${words}</div>${z===2?`<div class="rule">${esc(why(q,x))}</div>`:''}</div>
+<p class="mut hint">${z?'':T.glossHint}</p>
+<div class="opts${CASE[q[3]].length>3?' four':''}">${z===2?nextBtn:CASE[q[3]].map(a=>`<button class="opt n" data-act="ans" data-a="${a}">${a}</button>`).join('')}</div></div>`;
+}
+function answer(a){
+  if(P.step)return;closeTip();
+  let right,k;
+  if(P.r===3){const q=A1[P.L].test[P.q[P.i]];right=q[1];k=keyOf(q)}else{k=P.q[P.i];right=W[k].a}
+  P.ans=a;P.ok=a===right;P.streak=P.ok?P.streak+1:0;P.step=1;
+  /* gapdagi xato kelishik xatosi bo'lishi mumkin, shuning uchun so'z holatini faqat 2-raund o'zgartiradi */
+  if(P.r===2){P.ok?markRight(k):markWrong(k);save(W[k].L)}
+  /* yarim yo'lda chiqib ketsa ham javob saqlansin */
+  if(P.L&&P.i+1<P.q.length){S[P.L].s[P.r]={q:P.q,i:P.i+1,res:[...P.res,P.ok?1:0],retry:P.retry?1:0};save(P.L)}
+  buzz(P.ok?'success':'error');render();
+  later(()=>{if(view.n==='play'&&P&&P.step===1){P.step=2;P.at=Date.now();render()}},FLASH);
+}
+
+/* ---------- gapdagi so'z tarjimasi ---------- */
+let tip=null;
+function closeTip(){if(tip){tip.remove();tip=null}}
+function showTip(el){
+  const w=el.dataset.w,same=tip&&tip.el===el;closeTip();if(same)return;
+  const n=all().find(k=>W[k].w===w),uz=GLOSS[w.toLowerCase()]||(n&&W[n].uz);if(!uz)return;
+  tip=document.createElement('div');tip.className='tip';tip.setAttribute('role','status');tip.textContent=uz;tip.el=el;document.body.append(tip);
+  const r=el.getBoundingClientRect(),b=tip.getBoundingClientRect();
+  tip.style.left=Math.max(8,Math.min(innerWidth-b.width-8,r.left+r.width/2-b.width/2))+'px';tip.style.top=Math.max(8,r.top-b.height-4)+'px';
+}
+
+/* ---------- bosishlar ---------- */
+const ACT={
+  back,level:()=>go({n:'level'}),lek:d=>go({n:'lek',L:+d.l}),mist:()=>go({n:'mist'}),
+  play:d=>open(view.n==='lek'?view.L:P.L,+d.r),
+  review:()=>start(0,2,shuffle(due()).slice(0,30),{from:'home'}),
+  fixm:d=>start(0,d.t==='a'?2:1,shuffle(bad(d.t)).slice(0,30),{from:'mist'}),
+  retry:()=>{const m=P.q.filter((_,i)=>!P.res[i]);start(P.L,P.r,shuffle(m),{retry:true,from:P.from})},
+  skip:()=>{if(Date.now()-shown>200)go({n:'play'})},
+  say:d=>speak(d.t),flip,undo,bin:(d,el)=>toBin(d.b,el),ans:d=>answer(d.a),tip:(d,el)=>showTip(el),
+  next:()=>{if(P.step===2&&Date.now()-P.at>250)advance(P.ok)},
+};
+document.addEventListener('click',e=>{
+  if(Date.now()-noClick<80)return;
+  const b=e.target.closest('[data-act]');
+  if(!b||b.dataset.act!=='tip')closeTip();
+  if(b)ACT[b.dataset.act](b.dataset,b);
+});
+document.addEventListener('keydown',e=>{
+  const b=e.target.closest&&e.target.closest('[role=button][data-act]');
+  if(b&&(e.key==='Enter'||e.key===' ')){e.preventDefault();return ACT[b.dataset.act](b.dataset,b)}
+  if(view.n!=='play')return;
+  if(/^[1-4]$/.test(e.key)){const o=app.querySelectorAll('.opt,.bin')[e.key-1];if(o)o.click()}
+  else if((e.key==='Enter'||e.key===' ')&&e.target===document.body){const n=app.querySelector('[data-act=next],[data-act=flip]');if(n){e.preventDefault();n.click()}}
+});
+
+/* ---------- ishga tushirish: avval Telegram xotirasi, keyin sahifa ---------- */
+function boot(){
+  /* t.me/bot?startapp=l8 havolasi to'g'ri 8-Lektionni ochadi */
+  const m=/^l(\d+)$/.exec((tg&&tg.initDataUnsafe&&tg.initDataUnsafe.start_param)||'');
+  go(m&&A1[m[1]]?{n:'lek',L:+m[1]}:{n:'home'});
+}
+let up=false;const once=()=>{if(!up){up=true;boot()}};
+if(cloud){
+  setTimeout(once,2500);
+  try{cloud.getItems(LK.map(L=>'l'+L),(err,o)=>{
+    if(!err&&o)for(const L of LK){let c=null;try{c=fix(JSON.parse(o['l'+L]))}catch(e){}
+      if(c&&c.u>S[L].u&&!(up&&P&&(view.n==='play'||view.n==='intro'))){S[L]=c;try{localStorage.setItem(LS+L,JSON.stringify(c))}catch(e){}}}
+    if(up){if(!['play','intro','result'].includes(view.n))render()}else once();
+  })}catch(e){once()}
+}else once();
+}
