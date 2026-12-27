@@ -106,7 +106,13 @@ function setG(x){
   try{localStorage.setItem(LS+'g',j)}catch(e){}
   if(cloud)try{cloud.setItem('g',j,()=>{})}catch(e){}
 }
-const first=L=>{if(!G.l){setG({l:L});quiet()}};
+/* Lektionda mashq boshlandi: birinchisi eslab qolinadi, yangi boshlangani botga bildiriladi */
+const told=new Set();
+function begin(L){
+  if(!G.l)setG({l:L});
+  if(!told.has(L)){told.add(L);quiet()}
+}
+const begun=()=>LK.filter(L=>told.has(L)||['w','r','s'].some(x=>Object.keys(S[L][x]).length));
 const free=L=>!gated||pass||G.ok||!G.l||G.l===L;
 async function enter(L){
   if(free(L))return go({n:'lek',L});
@@ -119,23 +125,22 @@ async function enter(L){
   go({n:r===false?'gate':'lek',L});
 }
 /* true: obuna, false: obuna emas, null: tekshirib bo'lmadi */
-let asking=null;
-function askSub(){
-  return asking||(asking=(async()=>{
-    const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);
-    try{
-      /* sarlavhasiz oddiy matn: Apps Script faqat shunday so'rovning javobini o'qishga ruxsat beradi */
-      const o=await(await fetch(O.api,{method:'POST',body:JSON.stringify({initData:init}),signal:c.signal})).json();
-      if(!o.ok)return null;
-      if(o.sub)setG({ok:1});
-      return !!o.sub;
-    }catch(e){return null}finally{clearTimeout(t);asking=null}
-  })());
+async function askSub(more){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);
+  try{
+    /* sarlavhasiz oddiy matn: Apps Script faqat shunday so'rovning javobini o'qishga ruxsat beradi */
+    const o=await(await fetch(O.api,{method:'POST',body:JSON.stringify({initData:init,...more}),signal:c.signal})).json();
+    if(!o.ok||typeof o.sub!=='boolean')return null;
+    if(o.sub&&!G.ok)setG({ok:1});
+    return o.sub;
+  }catch(e){return null}finally{clearTimeout(t)}
 }
-/* sezdirmay tekshirish: obuna bo'lib qaytgan odamga oyna o'zi ochiladi */
+/* orqa fonda: kirgani va boshlagan Lektionlari bot egasining hisobiga yoziladi, obunasi ham tekshiriladi.
+   Obuna bo'lib qaytgan odamga oyna o'zi ochiladi */
 async function quiet(){
-  if(!gated||!init||G.ok||!G.l)return;
-  if(!await askSub())return;
+  if(!O.api||!init)return;
+  const was=G.ok;
+  if(!await askSub({l:begun()})||was)return;
   /* kanalga o'tganda ilova yopilib qolgan bo'lsa ham, o'sha Lektiondan davom etadi */
   const L=G.w;if(L)setG({w:0});
   if(view.n==='gate')go({n:'lek',L:view.L});else if(L&&view.n==='home')go({n:'lek',L});
@@ -282,7 +287,7 @@ function keep(){
 }
 function open(L,r){
   if(lockedBy(L,r))return;
-  first(L);
+  begin(L);
   const x=A1[L],s=S[L].s[r],ts=testOf(L).map(t=>t[0]);
   const valid=r===3?t=>ts.includes(t):k=>x.keys.includes(k);
   if(s&&s.q.every(valid)&&s.i<s.q.length){P={L,r,q:s.q,i:s.i,res:s.res,retry:!!s.retry,wk:s.wk||[],seed:s.i,step:0,streak:0};return intro()}
@@ -461,7 +466,7 @@ const ACT={
   fixm:d=>start(0,d.t==='a'?2:1,shuffle(bad(d.t)).slice(0,30),{from:'mist'}),
   retry:()=>{const m=P.q.filter((_,i)=>!P.res[i]);start(P.L,P.r,shuffle(m),{retry:true,from:P.from,fl:P.fl})},
   skip:()=>{if(Date.now()-shown>200)go({n:'play'})},
-  extra:d=>{const L=view.L,m=A1[L].more;first(L);start(0,+d.r,+d.r===2?shuffle(m):m.slice(),{from:'lek',fl:L})},
+  extra:d=>{const L=view.L,m=A1[L].more;begin(L);start(0,+d.r,+d.r===2?shuffle(m):m.slice(),{from:'lek',fl:L})},
   say:d=>speak(d.t),flip,undo,bin:(d,el)=>toBin(d.b,el),ans:d=>answer(d.a),tip:(d,el)=>showTip(el),
   next:()=>{if(P.step===2&&Date.now()-P.at>250)advance(P.ok)},
 };

@@ -2,6 +2,8 @@
 // 1) /start ga salom, kanal tugmasi va ilova tugmasi bilan javob beradi.
 // 2) Ilova so'raganda, odam kanalga obuna bo'lganini Telegram'dan tekshiradi.
 //    Buning uchun bot kanalda administrator bo'lishi shart.
+// 3) Kim kirayotganini shaxsiy Google jadvalga yozadi va faqat bot egasining chatida
+//    qadalgan hisob xabarini har 5 daqiqada yangilab turadi.
 // Sozlamalar: Project Settings -> Script Properties -> BOT_TOKEN, WEBAPP_URL.
 
 var CHANNEL = '';       // '@kanal_nomi'
@@ -15,6 +17,8 @@ var WELCOME =
 var HELP = 'Mashqni boshlash uchun pastdagi tugmani bosing 👇';
 var BTN_CHANNEL = '📢 Kanalga obuna bo‘lish';
 var BTN_APP = 'Artikllarni yodlash';
+var TZ = 'Asia/Tashkent';
+var HEAD = ['Ism', 'Username', 'Birinchi kirgan', 'Oxirgi kirgan', 'Obuna', 'Lektionlari', 'ID'];
 
 function props_() { return PropertiesService.getScriptProperties(); }
 function token_() { return props_().getProperty('BOT_TOKEN'); }
@@ -66,6 +70,11 @@ function isMember_(userId) {
   throw new Error(r.description || 'getChatMember');
 }
 
+function memberOrNull_(userId) {
+  if (!CHANNEL) return null;
+  try { return isMember_(userId); } catch (err) { console.error(err); return null; }
+}
+
 function json_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
@@ -79,7 +88,10 @@ function doPost(e) {
     try {
       var user = checkInit_(data.initData);
       if (!user || !user.id) return json_({ ok: false, error: 'initData' });
-      return json_({ ok: true, sub: isMember_(user.id) });
+      var sub = memberOrNull_(user.id);
+      // l bor bo'lsa, ilova ochilgan yoki yangi Lektion boshlangan: hisobga yozamiz
+      if (data.l) record_(user, sub, data.l);
+      return json_({ ok: sub !== null, sub: sub });
     } catch (err) {
       console.error(err);
       return json_({ ok: false, error: 'check' });
@@ -101,12 +113,117 @@ function onMessage_(data) {
 
   var msg = data.message;
   if (!msg || !msg.chat || msg.chat.type !== 'private') return;
-  var start = (msg.text || '').indexOf('/start') === 0, name = (msg.from && msg.from.first_name) || '';
+  var text = (msg.text || '').trim(), start = text.indexOf('/start') === 0, name = (msg.from && msg.from.first_name) || '';
+  if (owner_(msg.chat.id, text)) return;
   api_('sendMessage', {
     chat_id: msg.chat.id, parse_mode: 'HTML',
     text: start ? WELCOME.split('{name}').join(esc_(name)) : HELP,
     reply_markup: buttons_(start)
   });
+  if (start && msg.from) record_(msg.from, memberOrNull_(msg.from.id), []);
+}
+
+/* ---------- hisob: faqat bot egasi uchun ---------- */
+
+// Egasi setup() jurnalida chiqqan bir martalik kod bilan tanitiladi. Boshqa hech kimga hisob yuborilmaydi
+function owner_(chatId, text) {
+  var id = String(chatId), code = props_().getProperty('OWNER_CODE'), own = props_().getProperty('OWNER_ID');
+  if (!own && code && text === '/egasi ' + code) {
+    props_().setProperty('OWNER_ID', id);
+    props_().deleteProperty('OWNER_CODE');
+  } else if (!own || id !== own || text !== '/hisob') return false;
+  props_().deleteProperty('STAT_MSG');   // yangi xabar yuboriladi va qadaladi
+  updateStats();
+  return true;
+}
+
+function sheet_() { return SpreadsheetApp.openById(props_().getProperty('SHEET_ID')).getSheets()[0]; }
+
+// Ism "=" bilan boshlansa, jadval uni formula deb hisoblamasin
+function cell_(s) { s = String(s || ''); return /^[=+\-']/.test(s) ? "'" + s : s; }
+
+function record_(user, sub, leks) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(8000)) return;
+  try {
+    var sh = sheet_(), n = sh.getLastRow() - 1, id = String(user.id), now = new Date(), old = null, row = n + 2;
+    if (n > 0) {
+      var i = sh.getRange(2, 7, n, 1).getDisplayValues().map(function (r) { return r[0]; }).indexOf(id);
+      if (i >= 0) { row = i + 2; old = sh.getRange(row, 1, 1, 7).getValues()[0]; }
+    }
+    var set = {};
+    (old ? String(old[5]).split(',') : []).concat(Array.isArray(leks) ? leks : []).forEach(function (x) {
+      x = Number(x); if (x >= 1 && x <= 24 && x % 1 === 0) set[x] = 1;
+    });
+    var list = Object.keys(set).map(Number).sort(function (a, b) { return a - b; }).join(', ');
+    var name = [user.first_name, user.last_name].filter(Boolean).join(' ');
+    sh.getRange(row, 1, 1, 7).setValues([[
+      cell_(name), user.username ? '@' + user.username : '', old ? old[2] : now, now,
+      sub === null ? (old ? old[4] : '') : sub ? '✅' : '❌', list, id
+    ]]);
+    SpreadsheetApp.flush();
+  } catch (err) { console.error(err); } finally { lock.releaseLock(); }
+}
+
+function statsText_() {
+  var day = function (d) { return Utilities.formatDate(d, TZ, 'yyyy-MM-dd'); };
+  var now = new Date(), today = day(now);
+  var monday = day(new Date(now.getTime() - (Number(Utilities.formatDate(now, TZ, 'u')) - 1) * 864e5));
+  var rows = sheet_().getDataRange().getValues().slice(1).filter(function (r) { return r[6] && r[3] instanceof Date; });
+  var count = function (f) { return rows.filter(f).length; };
+  rows.sort(function (a, b) { return b[3] - a[3]; });
+  var last = rows.slice(0, 5).map(function (r) {
+    return r[1] ? esc_(r[1]) : '<a href="tg://user?id=' + esc_(r[6]) + '">' + (esc_(r[0]) || 'Ismsiz') + '</a>';
+  });
+  return '📊 <b>Artikl bot</b>\n' +
+    'Jami: ' + rows.length + ' kishi · Bugun: ' + count(function (r) { return day(r[3]) === today; }) +
+    ' · Shu hafta: ' + count(function (r) { return day(r[3]) >= monday; }) + '\n' +
+    'Kanalga obuna: ' + count(function (r) { return r[4] === '✅'; }) + '\n' +
+    'Oxirgi kirganlar: ' + (last.join(', ') || 'hali hech kim');
+}
+
+// Har 5 daqiqada o'zi ishlaydi. Xabar faqat OWNER_ID ga boradi
+function updateStats() {
+  var own = props_().getProperty('OWNER_ID');
+  if (!own) return;
+  var text = statsText_(), id = props_().getProperty('STAT_MSG');
+  if (id && text === props_().getProperty('STAT_TEXT')) return;
+  var p = { chat_id: own, parse_mode: 'HTML', text: text, reply_markup: { inline_keyboard: [[
+    { text: '📄 To‘liq ro‘yxat', url: 'https://docs.google.com/spreadsheets/d/' + props_().getProperty('SHEET_ID') + '/edit' }
+  ]] } };
+  if (id) {
+    p.message_id = Number(id);
+    var r = api_('editMessageText', p), d = r.description || '';
+    if (r.ok || /not modified/i.test(d)) return props_().setProperty('STAT_TEXT', text);
+    if (!/not found|can't be edited/i.test(d)) return console.error(d);  // vaqtinchalik xato, keyingi safar yangilanadi
+    delete p.message_id;                                                // xabar o'chirilgan: yangisini yuboramiz
+  }
+  var s = api_('sendMessage', p);
+  if (!s.ok) return console.error(s.description);
+  api_('pinChatMessage', { chat_id: own, message_id: s.result.message_id, disable_notification: true });
+  props_().setProperties({ STAT_MSG: String(s.result.message_id), STAT_TEXT: text });
+}
+
+function setupStats_() {
+  try { sheet_(); } catch (err) {
+    var ss = SpreadsheetApp.create('Artikl bot: foydalanuvchilar'), sh = ss.getSheets()[0];
+    ss.setSpreadsheetTimeZone(TZ);
+    sh.getRange(1, 1, 1, 7).setValues([HEAD]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    sh.getRange('C:D').setNumberFormat('dd.MM.yyyy HH:mm');
+    sh.getRange('F:G').setNumberFormat('@');
+    sh.setColumnWidths(1, 6, 140);
+    props_().setProperty('SHEET_ID', ss.getId());
+  }
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'updateStats') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('updateStats').timeBased().everyMinutes(5).create();
+  Logger.log('✅ Jadval: https://docs.google.com/spreadsheets/d/' + props_().getProperty('SHEET_ID') + '/edit');
+  if (props_().getProperty('OWNER_ID')) return Logger.log('✅ Hisob faqat bot egasiga boradi');
+  var code = props_().getProperty('OWNER_CODE');
+  if (!code) { code = Utilities.getUuid().slice(0, 8); props_().setProperty('OWNER_CODE', code); }
+  Logger.log('👉 Hisob sizga borishi uchun botga shuni yozing (kodni hech kimga bermang): /egasi ' + code);
 }
 
 // Birinchi marta va har kod yangilanganda bir marta ishga tushiring. Natija jurnalda chiqadi
@@ -125,6 +242,8 @@ function setup() {
   Logger.log(h.ok ? '✅ Bot ulandi' : '❌ Bot ulanmadi: ' + h.description);
   api_('setMyCommands', { commands: [{ command: 'start', description: 'Boshlash' }] });
   api_('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Artikl', web_app: { url: APP_URL } } });
+
+  setupStats_();
 
   if (!CHANNEL) return Logger.log('❌ Kodning boshida CHANNEL yozilmagan');
   var m = api_('getChatMember', { chat_id: CHANNEL, user_id: me.result.id });
