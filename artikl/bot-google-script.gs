@@ -5,11 +5,13 @@
 // 3) Kim kirayotganini shaxsiy Google jadvalga yozadi va faqat bot egasining chatida
 //    qadalgan hisob xabarini har 5 daqiqada yangilab turadi.
 // 4) Ilovadagi "Xato bormi?" xabarlarini faqat bot egasiga yetkazadi.
-// Sozlamalar: Project Settings -> Script Properties -> BOT_TOKEN, WEBAPP_URL.
+// Token faqat Project Settings -> Script Properties -> BOT_TOKEN da turadi.
 
 var CHANNEL = '@islambeyck';
 var CHANNEL_URL = '';   // bo'sh tursa, CHANNEL'dan yasaladi. Yopiq kanal uchun taklif havolasi
 var APP_URL = 'https://islambeyck-ai.github.io/chellenj/artikl/';
+
+var WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbxuheK2cVkQdUt6JA5WPMB28bcB8xD1BYb3GFU-tL0wWUEgg8hJixiT93LwWiaMuyFw4A/exec';  // shu loyihaning развертывание manzili
 
 var WELCOME =
   'Salom, {name}! 👋\n\n' +
@@ -269,9 +271,7 @@ function setupStats_() {
 
 // Birinchi marta va har kod yangilanganda bir marta ishga tushiring. Natija jurnalda chiqadi
 function setup() {
-  var url = props_().getProperty('WEBAPP_URL');
   if (!token_()) return Logger.log('❌ Script Properties ichida BOT_TOKEN yo‘q');
-  if (!/\/exec$/.test(url || '')) return Logger.log('❌ Script Properties ichida WEBAPP_URL yo‘q yoki oxiri /exec emas');
 
   var me = api_('getMe');
   if (!me.ok) return Logger.log('❌ Token noto‘g‘ri: ' + me.description);
@@ -279,7 +279,7 @@ function setup() {
 
   var key = props_().getProperty('HOOK_KEY');
   if (!key) { key = Utilities.getUuid(); props_().setProperty('HOOK_KEY', key); }
-  var h = api_('setWebhook', { url: url + '?k=' + key, allowed_updates: ['message'], drop_pending_updates: true });
+  var h = api_('setWebhook', { url: WEBAPP_URL + '?k=' + key, allowed_updates: ['message'], drop_pending_updates: true });
   Logger.log(h.ok ? '✅ Bot ulandi' : '❌ Bot ulanmadi: ' + h.description);
   api_('setMyCommands', { commands: [{ command: 'start', description: 'Boshlash' }] });
   api_('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Mashq', web_app: { url: APP_URL } } });
