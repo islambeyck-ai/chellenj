@@ -4,6 +4,7 @@
 //    Buning uchun bot kanalda administrator bo'lishi shart.
 // 3) Kim kirayotganini shaxsiy Google jadvalga yozadi va faqat bot egasining chatida
 //    qadalgan hisob xabarini har 5 daqiqada yangilab turadi.
+// 4) Ilovadagi "Xato bormi?" xabarlarini faqat bot egasiga yetkazadi.
 // Sozlamalar: Project Settings -> Script Properties -> BOT_TOKEN, WEBAPP_URL.
 
 var CHANNEL = '';       // '@kanal_nomi'
@@ -18,6 +19,8 @@ var HELP = 'Mashqni boshlash uchun pastdagi tugmani bosing 👇';
 var BTN_CHANNEL = '📢 Kanalga obuna bo‘lish';
 var BTN_APP = 'Artikllarni yodlash';
 var TZ = 'Asia/Tashkent';
+var REPORT_LIMIT = 10;  // bitta odam 6 soatda ko'pi bilan shuncha xabar yubora oladi
+var REPORT_HEAD = ['Vaqti', 'Ism', 'Username', 'Joyi', 'Xabar', 'ID'];
 var HEAD = ['Ism', 'Username', 'Birinchi kirgan', 'Oxirgi kirgan', 'Obuna', 'Lektionlari', 'ID'];
 
 function props_() { return PropertiesService.getScriptProperties(); }
@@ -88,6 +91,7 @@ function doPost(e) {
     try {
       var user = checkInit_(data.initData);
       if (!user || !user.id) return json_({ ok: false, error: 'initData' });
+      if (data.xabar !== undefined) return json_(report_(user, data));
       var sub = memberOrNull_(user.id);
       // l bor bo'lsa, ilova ochilgan yoki yangi Lektion boshlangan: hisobga yozamiz
       if (data.l) record_(user, sub, data.l);
@@ -137,7 +141,48 @@ function owner_(chatId, text) {
   return true;
 }
 
-function sheet_() { return SpreadsheetApp.openById(props_().getProperty('SHEET_ID')).getSheets()[0]; }
+// Jadval varag'i. Bo'lmasa, sarlavhasi bilan yaratiladi
+function tab_(name, head, dates, texts) {
+  var ss = SpreadsheetApp.openById(props_().getProperty('SHEET_ID')), sh = ss.getSheetByName(name);
+  if (sh) return sh;
+  sh = ss.insertSheet(name);
+  sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold');
+  sh.setFrozenRows(1);
+  sh.getRange(dates).setNumberFormat('dd.MM.yyyy HH:mm');
+  sh.getRange(texts).setNumberFormat('@');
+  sh.setColumnWidths(1, head.length, 140);
+  return sh;
+}
+function sheet_() { return tab_('Foydalanuvchilar', HEAD, 'C:D', 'F:G'); }
+function reports_() { return tab_('Xabarlar', REPORT_HEAD, 'A:A', 'D:F'); }
+function sheetUrl_() { return 'https://docs.google.com/spreadsheets/d/' + props_().getProperty('SHEET_ID') + '/edit'; }
+function fullName_(u) { return [u.first_name, u.last_name].filter(Boolean).join(' '); }
+
+// O'quvchi yozgan xabar: jadvalga yoziladi va faqat bot egasiga yuboriladi
+function report_(user, data) {
+  var text = String(data.xabar || '').trim().slice(0, 500), place = String(data.joyi || '').slice(0, 300);
+  if (!text && !place) return { ok: false, error: 'empty' };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(8000)) return { ok: false, error: 'busy' };
+  try {
+    var cache = CacheService.getScriptCache(), key = 'r' + user.id, n = Number(cache.get(key) || 0);
+    if (n >= REPORT_LIMIT) return { ok: false, error: 'limit' };
+    var sh = reports_();
+    sh.getRange(sh.getLastRow() + 1, 1, 1, 6).setValues([[
+      new Date(), cell_(fullName_(user)), user.username ? '@' + user.username : '', cell_(place), cell_(text), String(user.id)
+    ]]);
+    SpreadsheetApp.flush();
+    cache.put(key, String(n + 1), 21600);
+  } finally { lock.releaseLock(); }
+  var own = props_().getProperty('OWNER_ID');
+  if (own) {
+    var r = api_('sendMessage', { chat_id: own, parse_mode: 'HTML',
+      text: '✍️ <b>Yangi xabar</b>\n' + (place ? esc_(place) + '\n' : '') + (text ? '\n' + esc_(text) + '\n' : '') +
+        '\nKimdan: <a href="tg://user?id=' + user.id + '">' + (esc_(fullName_(user)) || 'Ismsiz') + '</a>' + (user.username ? ' @' + esc_(user.username) : '') });
+    if (!r.ok) console.error(r.description);
+  }
+  return { ok: true };
+}
 
 // Ism "=" bilan boshlansa, jadval uni formula deb hisoblamasin
 function cell_(s) { s = String(s || ''); return /^[=+\-']/.test(s) ? "'" + s : s; }
@@ -156,9 +201,8 @@ function record_(user, sub, leks) {
       x = Number(x); if (x >= 1 && x <= 24 && x % 1 === 0) set[x] = 1;
     });
     var list = Object.keys(set).map(Number).sort(function (a, b) { return a - b; }).join(', ');
-    var name = [user.first_name, user.last_name].filter(Boolean).join(' ');
     sh.getRange(row, 1, 1, 7).setValues([[
-      cell_(name), user.username ? '@' + user.username : '', old ? old[2] : now, now,
+      cell_(fullName_(user)), user.username ? '@' + user.username : '', old ? old[2] : now, now,
       sub === null ? (old ? old[4] : '') : sub ? '✅' : '❌', list, id
     ]]);
     SpreadsheetApp.flush();
@@ -189,7 +233,7 @@ function updateStats() {
   var text = statsText_(), id = props_().getProperty('STAT_MSG');
   if (id && text === props_().getProperty('STAT_TEXT')) return;
   var p = { chat_id: own, parse_mode: 'HTML', text: text, reply_markup: { inline_keyboard: [[
-    { text: '📄 To‘liq ro‘yxat', url: 'https://docs.google.com/spreadsheets/d/' + props_().getProperty('SHEET_ID') + '/edit' }
+    { text: '📄 To‘liq ro‘yxat', url: sheetUrl_() }
   ]] } };
   if (id) {
     p.message_id = Number(id);
@@ -205,21 +249,18 @@ function updateStats() {
 }
 
 function setupStats_() {
-  try { sheet_(); } catch (err) {
-    var ss = SpreadsheetApp.create('nemischa_app: foydalanuvchilar'), sh = ss.getSheets()[0];
+  if (!props_().getProperty('SHEET_ID')) {
+    var ss = SpreadsheetApp.create('nemischa_app: foydalanuvchilar'), empty = ss.getSheets()[0];
     ss.setSpreadsheetTimeZone(TZ);
-    sh.getRange(1, 1, 1, 7).setValues([HEAD]).setFontWeight('bold');
-    sh.setFrozenRows(1);
-    sh.getRange('C:D').setNumberFormat('dd.MM.yyyy HH:mm');
-    sh.getRange('F:G').setNumberFormat('@');
-    sh.setColumnWidths(1, 6, 140);
     props_().setProperty('SHEET_ID', ss.getId());
+    sheet_(); reports_();
+    ss.deleteSheet(empty);
   }
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === 'updateStats') ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger('updateStats').timeBased().everyMinutes(5).create();
-  Logger.log('✅ Jadval: https://docs.google.com/spreadsheets/d/' + props_().getProperty('SHEET_ID') + '/edit');
+  Logger.log('✅ Jadval: ' + sheetUrl_());
   if (props_().getProperty('OWNER_ID')) return Logger.log('✅ Hisob faqat bot egasiga boradi');
   var code = props_().getProperty('OWNER_CODE');
   if (!code) { code = Utilities.getUuid().slice(0, 8); props_().setProperty('OWNER_CODE', code); }

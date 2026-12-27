@@ -59,6 +59,16 @@ window.T = {
     later: 'Bu so‘zlar ertaga takrorlashga yana chiqadi.',
   },
 
+  /* xato haqida yozish */
+  report: {
+    link: 'Xato bormi?', home: 'Bizga yozing', homeSub: 'Xato ko‘rdingizmi yoki taklifingiz bormi?',
+    title: 'Nimasi noto‘g‘ri?', homeTitle: 'Bizga yozing',
+    ph: 'Qisqacha yozing (ixtiyoriy)', homePh: 'Xabaringiz',
+    send: 'Yuborish', sending: 'Yuborilmoqda…', close: 'Yopish',
+    ok: 'Rahmat! Xabaringiz yetib keldi.', empty: 'Avval xabaringizni yozing.',
+    limit: 'Bugun ko‘p yozdingiz, rahmat! Keyinroq yana yozishingiz mumkin.', fail: 'Yuborilmadi. Internetni tekshirib, yana bosing.',
+  },
+
   /* boshqa Lektion ochilganda chiqadigan obuna oynasi */
   gate: {
     title: 'Botimiz sizga manzur kelayotganidan xursandmiz!',

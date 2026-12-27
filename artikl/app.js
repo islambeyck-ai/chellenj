@@ -125,15 +125,18 @@ async function enter(L){
   go({n:r===false?'gate':'lek',L});
 }
 /* true: obuna, false: obuna emas, null: tekshirib bo'lmadi */
-async function askSub(more){
+async function post(more){
   const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);
   try{
     /* sarlavhasiz oddiy matn: Apps Script faqat shunday so'rovning javobini o'qishga ruxsat beradi */
-    const o=await(await fetch(O.api,{method:'POST',body:JSON.stringify({initData:init,...more}),signal:c.signal})).json();
-    if(!o.ok||typeof o.sub!=='boolean')return null;
-    if(o.sub&&!G.ok)setG({ok:1});
-    return o.sub;
-  }catch(e){return null}finally{clearTimeout(t)}
+    return await(await fetch(O.api,{method:'POST',body:JSON.stringify({initData:init,...more}),signal:c.signal})).json();
+  }catch(e){return {}}finally{clearTimeout(t)}
+}
+async function askSub(more){
+  const o=await post(more);
+  if(!o.ok||typeof o.sub!=='boolean')return null;
+  if(o.sub&&!G.ok)setG({ok:1});
+  return o.sub;
 }
 /* orqa fonda: kirgani va boshlagan Lektionlari bot egasining hisobiga yoziladi, obunasi ham tekshiriladi.
    Obuna bo'lib qaytgan odamga oyna o'zi ochiladi */
@@ -156,6 +159,37 @@ async function confirmSub(el){
 }
 function openLink(u){try{if(init)return tg.openTelegramLink(u)}catch(e){}window.open(u,'_blank','noopener')}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view.n==='gate')quiet()});
+
+/* ---------- xato haqida yozish: xabar bot orqali faqat egasiga boradi ---------- */
+const canReport=!!(O.api&&init);
+let dlg=null;
+const closeDlg=()=>{if(dlg){dlg.remove();dlg=null}};
+/* qaysi so'z yoki gap ekani o'zi qo'shiladi */
+function where(){
+  if(view.n!=='play'||!P)return '';
+  const k=P.q[P.i],L=P.L||(W[k]?W[k].L:0),r=`Lektion ${L}, ${T.rounds[P.r].name}: `;
+  if(P.r===3){const{q,bs}=question();return r+bs.reduce((s,b)=>s.replace('_','['+b.ans+']'),q[0])}
+  return r+`${k} = ${W[k].uz}`;
+}
+function report(){
+  closeTip();closeDlg();
+  const w=where(),R=T.report;
+  dlg=document.createElement('dialog');dlg.className='rep';dlg.dataset.w=w;
+  dlg.innerHTML=`<form method="dialog"><h2>${w?R.title:R.homeTitle}</h2>${w?`<p class="mut">${esc(w)}</p>`:''}
+<textarea rows="3" maxlength="500" aria-label="${w?R.ph:R.homePh}" placeholder="${w?R.ph:R.homePh}"></textarea><p class="rmsg" role="status"></p>
+<div class="pair"><button type="button" class="btn sec" data-act="repclose">${R.close}</button><button type="button" class="btn sun" data-act="repsend">${R.send}</button></div></form>`;
+  document.body.append(dlg);dlg.addEventListener('close',closeDlg);dlg.showModal();
+}
+async function sendReport(el){
+  const d=dlg,R=T.report,m=d.querySelector('.rmsg'),t=d.querySelector('textarea').value.trim(),w=d.dataset.w;
+  if(!t&&!w){m.textContent=R.empty;return}
+  el.disabled=true;el.textContent=R.sending;m.textContent='';
+  const o=await post({xabar:t,joyi:w});
+  if(d!==dlg)return;
+  if(o.ok){buzz('success');d.querySelector('form').innerHTML=`<h2 role="status">${R.ok}</h2><button type="button" class="btn sun" data-act="repclose">${R.close}</button>`;return}
+  el.disabled=false;el.textContent=R.send;m.textContent=o.error==='limit'?R.limit:R.fail;buzz('warning');
+}
+const repLink=on=>canReport?`<button class="link" id="rep" data-act="report"${on?'':' style="visibility:hidden"'}>${T.report.link}</button>`:'';
 
 const known=L=>A1[L].keys.filter(k=>get(k).m).length;
 const all=()=>Object.keys(W);
@@ -197,9 +231,10 @@ const size=n=>Math.min(46,Math.floor((Math.min(innerWidth,620)-72)/(n*.6+1.2)));
 let view={n:'home'},P=null,lock=0,timers=[];
 const later=(fn,ms)=>timers.push(setTimeout(fn,ms));
 let shown=0;
-function go(x){shown=Date.now();timers.forEach(clearTimeout);timers=[];view=x;closeTip();render();scrollTo(0,0);
+function go(x){shown=Date.now();timers.forEach(clearTimeout);timers=[];view=x;closeTip();closeDlg();render();scrollTo(0,0);
   try{if(user&&v('6.1'))x.n==='home'?tg.BackButton.hide():tg.BackButton.show()}catch(e){}}
 function back(){
+  if(dlg)return closeDlg();
   const n=view.n;
   if(n==='play'||n==='intro'||n==='result'){const L=P&&P.L,from=P&&P.from,P0=P&&P.fl;P=null;return go(L?{n:'lek',L}:{n:from||'home',L:P0})}
   go(['lek','gate','wait'].includes(n)?{n:'level'}:{n:'home'});
@@ -213,7 +248,8 @@ const V={
 <div class="in stack"><button class="lv" data-act="level"><b>A1</b><span>${f(T.home.known,{ok,n})}<span class="bar"><i style="width:${ok/n*100}%"></i></span></span>${I.go}</button>
 <div class="locks">${['A2','B1','B2'].map(x=>`<div class="lock"><div><b>${x}</b>${I.lock}</div><span>${T.home.soon}</span></div>`).join('')}</div>
 <div>${d?`<button class="line" data-act="review"><span><b>${T.home.review}</b><span class="mut">${f(T.home.reviewSub,{n:d})}</span></span><span class="count">${d}</span></button>`:''}
-<button class="line" data-act="mist"><span><b>${T.home.mistakes}</b><span class="mut">${m?f(T.home.mistakesSub,{n:m}):T.home.mistakesNone}</span></span><span class="count${m?'':' z'}">${m}</span></button></div>
+<button class="line" data-act="mist"><span><b>${T.home.mistakes}</b><span class="mut">${m?f(T.home.mistakesSub,{n:m}):T.home.mistakesNone}</span></span><span class="count${m?'':' z'}">${m}</span></button>
+${canReport?`<button class="line" data-act="report"><span><b>${T.report.home}</b><span class="mut">${T.report.homeSub}</span></span>${I.go}</button>`:''}</div>
 </div>`;
   },
   level(){
@@ -310,7 +346,7 @@ function cards(){
   return progbar()+`<div class="in play"><div class="card drag in2" id="card" role="button" tabindex="0" data-act="flip">${cardIn(x,z)}</div>
 <p class="mut hint" id="hint" aria-live="polite">${T.hint[z]}</p>
 <div class="bins">${['a','t','ok'].map(b=>`<button class="bin ${b}${z<(b==='a'?1:2)?' dim':''}" data-act="bin" data-b="${b}">${basket(binCount(b))}<span>${T.bins[b]}</span></button>`).join('')}</div>
-<button class="link" data-act="undo"${P.prev?'':' style="visibility:hidden"'}>${T.undo}</button></div>`;
+<div class="links"><button class="link" data-act="undo"${P.prev?'':' style="visibility:hidden"'}>${T.undo}</button>${repLink(z>1)}</div></div>`;
 }
 const cardIn=(x,z)=>`${z?sayBtn(x.k):''}<div class="wd" style="font-size:${size(x.k.length)}px"><span class="pill ${x.a}${z?' on':''}">${z?x.a:dots}</span><span>${esc(x.w)}</span></div>
 <div class="uz" style="min-height:31px">${z>1?esc(x.uz):x.hint?`(${x.hint})`:''}</div>${z>1&&rule(x)?`<div class="rule">${esc(rule(x))}</div>`:''}`;
@@ -318,6 +354,7 @@ function flip(){
   if(P.step>=2)return;P.step++;buzz('tap');
   const c=document.getElementById('card');c.innerHTML=cardIn(W[P.q[P.i]],P.step);
   document.getElementById('hint').textContent=T.hint[P.step];
+  const rp=document.getElementById('rep');if(rp&&P.step>1)rp.style.visibility='';
   app.querySelectorAll('.bin').forEach(b=>b.classList.toggle('dim',P.step<(b.dataset.b==='a'?1:2)));
 }
 function toBin(b,el){
@@ -375,7 +412,7 @@ function quiz(){
   return progbar()+`<div class="in play"><div class="card${cls()}">${fb()}${z===2?sayBtn(x.k):''}
 <div class="wd" style="font-size:${size(x.k.length)}px"><span class="pill ${x.a}${z===2?' on':''}">${z===0?dots:z===1?P.ans:x.a}</span><span>${esc(x.w)}</span></div>
 ${z<2&&x.hint?`<div class="uz">(${x.hint})</div>`:''}${z===2?`<div class="uz">${esc(x.uz)}</div><div class="more">${x.pl==='='?'':x.pl?f(T.plural,{w:'die '+esc(x.pl)}):T.noPlural}</div>${rule(x)||!P.ok?`<div class="rule">${esc(rule(x)||T.noRule)}</div>`:''}`:''}</div>
-<div class="opts">${z===2?nextBtn:['der','die','das'].map(a=>`<button class="opt ${a}" data-act="ans" data-a="${a}">${a}</button>`).join('')}</div></div>`;
+<div class="opts">${z===2?nextBtn:['der','die','das'].map(a=>`<button class="opt ${a}" data-act="ans" data-a="${a}">${a}</button>`).join('')}</div>${repLink(z===2)}</div>`;
 }
 /* savol turlari: tugmalar va har artiklga to'g'ri javob */
 const KIND={};
@@ -422,7 +459,7 @@ function test(){
   const ex=bs.length>1&&!P.ok?bs.filter((b,j)=>sel[j]!==b.ans):bs;
   const opts=KIND[bs[cur].kind].opts;
   return progbar()+`<div class="in play"><div class="card${sel.length&&!z?'':cls()}">${fb()}${z===2?sayBtn(full):''}<div class="sen">${words}</div>${z===2?`<div class="rule">${ex.map(b=>esc(why(b))).join('<br>')}</div>`:''}</div>
-<p class="mut hint">${z?'':T.glossHint}</p>
+${z===2&&canReport?repLink(true):`<p class="mut hint">${z?'':T.glossHint}</p>`}
 <div class="opts${opts.length===4?' four':opts.length===2?' two':''}${opts.some(o=>o.length>5)?' long':''}">${z===2?nextBtn:opts.map(a=>`<button class="opt n" data-act="ans" data-a="${a}">${a}</button>`).join('')}</div></div>`;
 }
 function answer(a){
@@ -460,7 +497,7 @@ function showTip(el){
 const ACT={
   shut:(d,el)=>{const m=el.querySelector('.msg');m.textContent=f(T.locked,{n:d.n});m.style.fontWeight=600;el.classList.remove('no');void el.offsetWidth;el.classList.add('no');buzz('warning')},
   blank:d=>{P.cur=+d.j;render()},
-  back,level:()=>go({n:'level'}),lek:d=>enter(+d.l),chan:()=>openLink(O.kanal),inbot:()=>openLink(O.bot),subbed:(d,el)=>confirmSub(el),mist:()=>go({n:'mist'}),
+  back,level:()=>go({n:'level'}),lek:d=>enter(+d.l),chan:()=>openLink(O.kanal),inbot:()=>openLink(O.bot),subbed:(d,el)=>confirmSub(el),report,repclose:closeDlg,repsend:(d,el)=>sendReport(el),mist:()=>go({n:'mist'}),
   play:d=>open(view.n==='lek'?view.L:P.L,+d.r),
   review:()=>start(0,2,shuffle(due()).slice(0,30),{from:'home'}),
   fixm:d=>start(0,d.t==='a'?2:1,shuffle(bad(d.t)).slice(0,30),{from:'mist'}),
@@ -479,7 +516,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{
   const b=e.target.closest&&e.target.closest('[role=button][data-act]');
   if(b&&(e.key==='Enter'||e.key===' ')){e.preventDefault();return ACT[b.dataset.act](b.dataset,b)}
-  if(view.n!=='play')return;
+  if(view.n!=='play'||dlg)return;
   if(/^[1-4]$/.test(e.key)){const o=app.querySelectorAll('.opt,.bin')[e.key-1];if(o)o.click()}
   else if((e.key==='Enter'||e.key===' ')&&e.target===document.body){const n=app.querySelector('[data-act=next],[data-act=flip]');if(n){e.preventDefault();n.click()}}
 });
