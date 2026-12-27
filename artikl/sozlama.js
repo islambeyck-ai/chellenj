@@ -3,5 +3,5 @@
 window.SOZLAMA = {
   kanal: '',  // kanal havolasi, masalan https://t.me/kanal_nomi
   api: '',    // bot kodining manzili, https://script.google.com/macros/s/.../exec
-  bot: '',    // ilovaning Telegram'dagi havolasi, masalan https://t.me/bot_nomi
+  bot: 'https://t.me/nemischa_app',  // bot havolasi
 };

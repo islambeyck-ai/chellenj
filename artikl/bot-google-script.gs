@@ -1,4 +1,4 @@
-// Artikl boti: Google Apps Script kodi. Chellenj botidan ALOHIDA loyihaga qo'yiladi.
+// @nemischa_app boti: Google Apps Script kodi. Chellenj botidan ALOHIDA loyihaga qo'yiladi.
 // 1) /start ga salom, kanal tugmasi va ilova tugmasi bilan javob beradi.
 // 2) Ilova so'raganda, odam kanalga obuna bo'lganini Telegram'dan tekshiradi.
 //    Buning uchun bot kanalda administrator bo'lishi shart.
@@ -206,7 +206,7 @@ function updateStats() {
 
 function setupStats_() {
   try { sheet_(); } catch (err) {
-    var ss = SpreadsheetApp.create('Artikl bot: foydalanuvchilar'), sh = ss.getSheets()[0];
+    var ss = SpreadsheetApp.create('nemischa_app: foydalanuvchilar'), sh = ss.getSheets()[0];
     ss.setSpreadsheetTimeZone(TZ);
     sh.getRange(1, 1, 1, 7).setValues([HEAD]).setFontWeight('bold');
     sh.setFrozenRows(1);
@@ -241,7 +241,7 @@ function setup() {
   var h = api_('setWebhook', { url: url + '?k=' + key, allowed_updates: ['message'], drop_pending_updates: true });
   Logger.log(h.ok ? '✅ Bot ulandi' : '❌ Bot ulanmadi: ' + h.description);
   api_('setMyCommands', { commands: [{ command: 'start', description: 'Boshlash' }] });
-  api_('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Artikl', web_app: { url: APP_URL } } });
+  api_('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Mashq', web_app: { url: APP_URL } } });
 
   setupStats_();
 
