@@ -292,3 +292,27 @@ function setup() {
     ? '✅ Bot kanalda administrator, obuna tekshiruvi ishlaydi'
     : '❌ Bot ' + CHANNEL + ' kanalida administrator emas. Uni kanalga administrator qilib qo‘shing va setup ni qayta bosing');
 }
+
+/* ---------- bot profili: rasm, bio va tavsif. O'zgartirilsa, profile ni qayta ishga tushiring ---------- */
+var ABOUT = 'Nemischa artikllarni o‘zbekcha yodlang: der, die, das. A1, 24 ta Lektion. Kanal: ' + CHANNEL;  // 120 belgigacha
+var DESCRIPTION =
+  'Nemischa so‘zni bilasiz-u, artikli esingizda yo‘qmi? 🤔\n\n' +
+  'Bu bot der, die, das ni yodlashga yordam beradi:\n' +
+  '🔵 A1 darajasi, 24 ta Lektion\n' +
+  '🔴 3 ta raund: yodlaysiz, topasiz, gapda ishlatasiz\n' +
+  '🟢 Xato qilgan so‘zlaringiz qayta chiqadi\n\n' +
+  'Boshlash uchun START ni bosing 👇';                                                                       // 512 belgigacha
+
+function profile() {
+  var log = function (name, r) { Logger.log((r.ok ? '✅ ' : '❌ ') + name + (r.ok ? '' : ': ' + r.description)); };
+  log('Bio', api_('setMyShortDescription', { short_description: ABOUT }));
+  log('Tavsif', api_('setMyDescription', { description: DESCRIPTION }));
+  var r = UrlFetchApp.fetch('https://api.telegram.org/bot' + token_() + '/setMyProfilePhoto', {
+    method: 'post', muteHttpExceptions: true,
+    payload: {
+      photo: JSON.stringify({ type: 'static', photo: 'attach://rasm' }),
+      rasm: UrlFetchApp.fetch(APP_URL + 'avatar.jpg').getBlob().setName('avatar.jpg')
+    }
+  });
+  log('Rasm', JSON.parse(r.getContentText()));
+}
