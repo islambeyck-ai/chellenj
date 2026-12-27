@@ -159,12 +159,13 @@ async function confirmSub(el){
 }
 function openLink(u){try{if(init)return tg.openTelegramLink(u)}catch(e){}window.open(u,'_blank','noopener')}
 /* Mini app kanalning ustida ochilgan bo'lsa, havola bosilganda ham joyidan qimirlamaydi va kanal ko'rinmaydi.
-   Shuning uchun ilova o'zi pastga tushmasa, uni yopamiz. Qayta kirganda G.w dagi Lektiondan davom etadi */
-let ch=0;
+   Birinchi bosishda ilovaga tegmaymiz (Telegram uni o'zi pastga tushiradi). Qayta bosilganda ham joyida
+   qolsa, yopamiz, chunki Telegramda ilovani pastga tushiradigan buyruq yo'q. Qayta kirganda G.w dagi Lektiondan davom etadi */
+let ch=0,taps=0;
 const stay=()=>clearTimeout(ch);
 function openChannel(){
   openLink(O.kanal);
-  if(!init)return;
+  if(!init||!taps++)return;
   const t=Date.now();stay();
   ch=setTimeout(()=>{
     if(document.hidden||tg.isActive===false||Date.now()-t>2500)return;
