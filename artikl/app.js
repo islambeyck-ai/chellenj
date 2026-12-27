@@ -83,7 +83,7 @@ function speak(t){try{synth.cancel();const u=new SpeechSynthesisUtterance(t);u.l
 
 /* ---------- belgilar ---------- */
 const ico=d=>`<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const I={back:ico('<path d="M15 5l-7 7 7 7"/>'),go:ico('<path d="M9 5l7 7-7 7"/>'),lock:ico('<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 018 0v3"/>'),
+const I={ok:ico('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),back:ico('<path d="M15 5l-7 7 7 7"/>'),go:ico('<path d="M9 5l7 7-7 7"/>'),lock:ico('<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 018 0v3"/>'),
   say:ico('<path d="M4 10v4h3l5 4V6L7 10z" fill="currentColor"/><path d="M16 9.2a4 4 0 010 5.6M18.6 6.6a8 8 0 010 10.8"/>')};
 /* savat: ichida nechta so'z bo'lsa, shuncha qog'oz ko'rinadi (4 tagacha) */
 function basket(n){
@@ -136,7 +136,7 @@ ${window.SAMPLE?`<p class="mut">${T.sample}</p>`:''}</div>`;
     return `<header class="head">${topbar()}<div class="in"><h1>Lektion ${L}: ${esc(x.topic)}</h1><p>${f(T.home.known,{ok:known(L),n:x.keys.length})}</p></div></header><div class="in stack">
 ${[1,2,3].map(r=>{const t=T.rounds[r],q=s.s[r],d=s.r[r],lk=lockedBy(L,r);if(r===3&&!testOf(L).length)return '';
   if(lk)return `<button class="rd shut" data-act="shut" data-n="${lk}"><span><span class="mut">${f(T.round,{n:r})}</span><b>${t.name}</b><span class="mut msg" role="status">${t.sub}</span></span><span class="go">${I.lock}</span></button>`;
-  return `<button class="rd${r===now?' now':''}" data-act="play" data-r="${r}"><span><span class="mut">${f(T.round,{n:r})}</span><b>${t.name}</b><span class="mut">${q?`${T.resume}: ${q.i+1}/${q.q.length}`:t.sub}</span></span><span>${d&&!q?`<span class="sc">${d.ok}/${d.n}</span>`:`<span class="go">${I.go}</span>`}</span></button>`}).join('')}
+  return `<button class="rd${r===now?' now':''}" data-act="play" data-r="${r}"><span><span class="mut">${f(T.round,{n:r})}</span><b>${t.name}</b><span class="mut">${q?f(T.paused,{i:q.i,n:q.q.length}):d?f(t.done,{ok:d.ok,n:d.n}):t.sub}</span></span><span>${d&&!q?`<span class="go tick">${I.ok}</span>`:`<span class="go">${I.go}</span>`}</span></button>`}).join('')}
 <details><summary>${T.allWords} (${x.keys.length})</summary>${x.keys.map(row).join('')}</details></div>`;
   },
   mist(){
@@ -163,12 +163,12 @@ ${ks.length?`<section><h2 style="margin:10px 0 8px">${T.result.missed}</h2>${ks.
 function render(){app.innerHTML=V[view.n]()}
 
 /* ---------- mashqni boshlash ---------- */
-/* 2-raund 1-dan, 3-raund 2-dan keyin ochiladi. Bir marta ochilgan raund ochiq qoladi.
-   Qulf bo'lsa, avval tugatilishi kerak bo'lgan raund raqamini qaytaradi */
+/* 2-raund 1-dagi hamma so'z ko'rib chiqilgach, 3-raund 2-dan keyin ochiladi. Raundga shunchaki
+   kirib qo'ygani hisobga olinmaydi. S[L].r[n] raund oxirigacha borilganda yoziladi va o'chmaydi.
+   Qulf bo'lsa, avval tugatilishi kerak bo'lgan raund raqamini qaytaradi, ochiq bo'lsa 0 */
 function lockedBy(L,r){
-  const{r:d,s}=S[L];
-  if(r===1||d[r]||s[r]||d[r-1])return 0;
-  return lockedBy(L,r-1)||r-1;
+  for(let n=1;n<r;n++)if(!S[L].r[n])return n;
+  return 0;
 }
 /* P: {L,r,q,i,res,retry,from}. L=0 bo'lsa, xatolar yoki takrorlash mashqi (saqlanmaydi) */
 function start(L,r,q,extra){

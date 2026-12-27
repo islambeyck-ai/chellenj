@@ -16,12 +16,12 @@ window.T = {
 
   /* raundlar */
   rounds: {
-    1: { name: 'Yodlayman', sub: 'Kartochkalar va savatlar', intro: '{n} ta so‘z. Artiklini eslang, keyin bosib tekshiring.' },
-    2: { name: 'Topaman', sub: 'der, die yoki das?', intro: 'Endi rostini ko‘ramiz! der, die yoki das?' },
-    3: { name: 'Gapda ishlataman', sub: 'Mini test: bo‘sh joyni to‘ldirish', intro: 'Oxirgi qadam: bo‘sh joyni to‘ldiring.' },
+    1: { name: 'Yodlayman', sub: 'Kartochkalar va savatlar', intro: '{n} ta so‘z. Artiklini eslang, keyin bosib tekshiring.', done: 'Tugatildi: {n} tadan {ok} tasi “Yodladim”da' },
+    2: { name: 'Topaman', sub: 'der, die yoki das?', intro: 'Endi rostini ko‘ramiz! der, die yoki das?', done: 'Tugatildi: {n} tadan {ok} tasi to‘g‘ri' },
+    3: { name: 'Gapda ishlataman', sub: 'Mini test: bo‘sh joyni to‘ldirish', intro: 'Oxirgi qadam: bo‘sh joyni to‘ldiring.', done: 'Tugatildi: {n} tadan {ok} tasi to‘g‘ri' },
   },
   round: '{n}-raund',
-  start: 'Boshlash', resume: 'Davom etish', again: 'Qayta o‘tish',
+  start: 'Boshlash', paused: 'Tugatilmagan: {n} tadan {i} tasi o‘tildi',
   locked: 'Avval {n}-raundni tugating',
   allWords: 'Hamma so‘zlar',
 
