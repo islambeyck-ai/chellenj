@@ -92,6 +92,66 @@ function decode(L,j){
   for(const r in o.s){const q=o.s[r];if(r!=='3')q.q=q.q.map(at);q.res=[...q.res].map(Number);q.wk=q.wk.map(at)}
   return fix({...o,w});
 }
+
+/* ---------- kanalga obuna ----------
+   Birinchi mashq boshlangan Lektion erkin. Boshqa Lektion obuna tasdiqlangach ochiladi.
+   Obuna bo'lganlarga oyna umuman chiqmaydi: avval tekshiriladi, keyin ko'rsatiladi.
+   G: {l: birinchi Lektion, ok:1 obuna tasdiqlangan, w: ochmoqchi bo'lgan Lektion}. Telegram xotirasida ham turadi */
+const O=window.SOZLAMA||{},init=(tg&&tg.initData)||'';
+const gated=!!(O.kanal&&O.api&&(init||O.bot));
+let G={},pass=false;
+try{G=JSON.parse(localStorage.getItem(LS+'g'))||{}}catch(e){}
+function setG(x){
+  G={...G,...x};const j=JSON.stringify(G);
+  try{localStorage.setItem(LS+'g',j)}catch(e){}
+  if(cloud)try{cloud.setItem('g',j,()=>{})}catch(e){}
+}
+const first=L=>{if(!G.l){setG({l:L});quiet()}};
+const free=L=>!gated||pass||G.ok||!G.l||G.l===L;
+async function enter(L){
+  if(free(L))return go({n:'lek',L});
+  if(!init)return go({n:'gate',L});
+  go({n:'wait',L});const at=view,r=await askSub();
+  if(view!==at)return;
+  /* server javob bermasa, odam aybdor emas: shu safar o'tkazamiz, keyingi kirishda yana tekshiriladi */
+  if(r===null)pass=true;
+  if(r===false)setG({w:L});
+  go({n:r===false?'gate':'lek',L});
+}
+/* true: obuna, false: obuna emas, null: tekshirib bo'lmadi */
+let asking=null;
+function askSub(){
+  return asking||(asking=(async()=>{
+    const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);
+    try{
+      /* sarlavhasiz oddiy matn: Apps Script faqat shunday so'rovning javobini o'qishga ruxsat beradi */
+      const o=await(await fetch(O.api,{method:'POST',body:JSON.stringify({initData:init}),signal:c.signal})).json();
+      if(!o.ok)return null;
+      if(o.sub)setG({ok:1});
+      return !!o.sub;
+    }catch(e){return null}finally{clearTimeout(t);asking=null}
+  })());
+}
+/* sezdirmay tekshirish: obuna bo'lib qaytgan odamga oyna o'zi ochiladi */
+async function quiet(){
+  if(!gated||!init||G.ok||!G.l)return;
+  if(!await askSub())return;
+  /* kanalga o'tganda ilova yopilib qolgan bo'lsa ham, o'sha Lektiondan davom etadi */
+  const L=G.w;if(L)setG({w:0});
+  if(view.n==='gate')go({n:'lek',L:view.L});else if(L&&view.n==='home')go({n:'lek',L});
+}
+async function confirmSub(el){
+  const m=document.getElementById('gmsg');
+  el.disabled=true;el.textContent=T.gate.checking;m.textContent='';
+  const r=await askSub();
+  if(view.n!=='gate')return;
+  if(r===null)pass=true;
+  if(r!==false){buzz('success');setG({w:0});return go({n:'lek',L:view.L})}
+  el.disabled=false;el.textContent=T.gate.done;m.textContent=T.gate.no;buzz('warning');
+}
+function openLink(u){try{if(init)return tg.openTelegramLink(u)}catch(e){}window.open(u,'_blank','noopener')}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view.n==='gate')quiet()});
+
 const known=L=>A1[L].keys.filter(k=>get(k).m).length;
 const all=()=>Object.keys(W);
 const due=()=>all().filter(k=>{const o=get(k);return o.d&&o.d<=day()});
@@ -137,7 +197,7 @@ function go(x){shown=Date.now();timers.forEach(clearTimeout);timers=[];view=x;cl
 function back(){
   const n=view.n;
   if(n==='play'||n==='intro'||n==='result'){const L=P&&P.L,from=P&&P.from,P0=P&&P.fl;P=null;return go(L?{n:'lek',L}:{n:from||'home',L:P0})}
-  go(n==='lek'?{n:'level'}:{n:'home'});
+  go(['lek','gate','wait'].includes(n)?{n:'level'}:{n:'home'});
 }
 const topbar=x=>`<div class="in top"><button class="ic" data-act="back" aria-label="${T.back}">${I.back}</button>${x||''}</div>`;
 const V={
@@ -168,6 +228,12 @@ ${[1,2,3].map(r=>{const t=T.rounds[r],q=s.s[r],d=s.r[r],lk=lockedBy(L,r);if(r===
   return `<button class="rd${r===now?' now':''}" data-act="play" data-r="${r}"><span><span class="mut">${f(T.round,{n:r})}</span><b>${t.name}</b><span class="mut">${q?f(T.paused,{i:q.i,n:q.q.length}):d?f(t.done,{ok:d.ok,n:d.n}):t.sub}</span></span><span>${d&&!q?`<span class="go tick">${I.ok}</span>`:`<span class="go">${I.go}</span>`}</span></button>`}).join('')}
 <details><summary>${T.allWords} (${x.keys.length})</summary>${x.keys.map(row).join('')}</details>
 ${x.more.length?`<details><summary>${T.extra.title} (${x.more.length})</summary><p class="mut" style="margin-bottom:12px">${T.extra.sub}</p><div class="pair"><button class="btn sun" data-act="extra" data-r="1">${T.extra.cards}</button><button class="btn sun" data-act="extra" data-r="2">${T.extra.quiz}</button></div>${x.more.map(row).join('')}</details>`:''}</div>`;
+  },
+  wait(){return `<div class="gate">${topbar()}<div class="in wait" role="status"><span class="dots"><i></i><i></i><i></i></span>${T.gate.opening}</div></div>`},
+  gate(){
+    return `<div class="gate">${topbar()}<div class="in"><div class="fan" aria-hidden="true"><div class="der"><b>der</b>Kanal</div><div class="das"><b>das</b>Wort</div><div class="die"><b>die</b>Sprache</div></div>
+<h1>${T.gate.title}</h1><p>${T.gate.text}</p>
+<div class="acts">${init?`<button class="btn" data-act="chan">${T.gate.channel}</button><button class="btn lite" data-act="subbed">${T.gate.done}</button><p id="gmsg" role="status"></p>`:`<button class="btn" data-act="inbot">${T.gate.inBot}</button>`}</div></div></div>`;
   },
   mist(){
     const g=['a','t'].map(t=>[t,bad(t)]);
@@ -216,6 +282,7 @@ function keep(){
 }
 function open(L,r){
   if(lockedBy(L,r))return;
+  first(L);
   const x=A1[L],s=S[L].s[r],ts=testOf(L).map(t=>t[0]);
   const valid=r===3?t=>ts.includes(t):k=>x.keys.includes(k);
   if(s&&s.q.every(valid)&&s.i<s.q.length){P={L,r,q:s.q,i:s.i,res:s.res,retry:!!s.retry,wk:s.wk||[],seed:s.i,step:0,streak:0};return intro()}
@@ -388,13 +455,13 @@ function showTip(el){
 const ACT={
   shut:(d,el)=>{const m=el.querySelector('.msg');m.textContent=f(T.locked,{n:d.n});m.style.fontWeight=600;el.classList.remove('no');void el.offsetWidth;el.classList.add('no');buzz('warning')},
   blank:d=>{P.cur=+d.j;render()},
-  back,level:()=>go({n:'level'}),lek:d=>go({n:'lek',L:+d.l}),mist:()=>go({n:'mist'}),
+  back,level:()=>go({n:'level'}),lek:d=>enter(+d.l),chan:()=>openLink(O.kanal),inbot:()=>openLink(O.bot),subbed:(d,el)=>confirmSub(el),mist:()=>go({n:'mist'}),
   play:d=>open(view.n==='lek'?view.L:P.L,+d.r),
   review:()=>start(0,2,shuffle(due()).slice(0,30),{from:'home'}),
   fixm:d=>start(0,d.t==='a'?2:1,shuffle(bad(d.t)).slice(0,30),{from:'mist'}),
   retry:()=>{const m=P.q.filter((_,i)=>!P.res[i]);start(P.L,P.r,shuffle(m),{retry:true,from:P.from,fl:P.fl})},
   skip:()=>{if(Date.now()-shown>200)go({n:'play'})},
-  extra:d=>{const L=view.L,m=A1[L].more;start(0,+d.r,+d.r===2?shuffle(m):m.slice(),{from:'lek',fl:L})},
+  extra:d=>{const L=view.L,m=A1[L].more;first(L);start(0,+d.r,+d.r===2?shuffle(m):m.slice(),{from:'lek',fl:L})},
   say:d=>speak(d.t),flip,undo,bin:(d,el)=>toBin(d.b,el),ans:d=>answer(d.a),tip:(d,el)=>showTip(el),
   next:()=>{if(P.step===2&&Date.now()-P.at>250)advance(P.ok)},
 };
@@ -416,12 +483,14 @@ document.addEventListener('keydown',e=>{
 function boot(){
   /* t.me/bot?startapp=l8 havolasi to'g'ri 8-Lektionni ochadi */
   const m=/^l(\d+)$/.exec((tg&&tg.initDataUnsafe&&tg.initDataUnsafe.start_param)||'');
-  go(m&&A1[m[1]]?{n:'lek',L:+m[1]}:{n:'home'});
+  m&&A1[m[1]]?enter(+m[1]):go({n:'home'});
+  quiet();
 }
 let up=false;const once=()=>{if(!up){up=true;boot()}};
 if(cloud){
   setTimeout(once,2500);
-  try{cloud.getItems(LK.map(L=>'a'+L),(err,o)=>{
+  try{cloud.getItems([...LK.map(L=>'a'+L),'g'],(err,o)=>{
+    if(!err&&o&&o.g)try{const c=JSON.parse(o.g);G={l:c.l||G.l,ok:G.ok||c.ok,w:c.w};localStorage.setItem(LS+'g',JSON.stringify(G))}catch(e){}
     if(!err&&o)for(const L of LK){let c=null;try{c=o['a'+L]?decode(L,o['a'+L]):null}catch(e){}
       if(c&&c.u>S[L].u&&!(up&&P&&(view.n==='play'||view.n==='intro'))){S[L]=c;try{localStorage.setItem(LS+L,JSON.stringify(c))}catch(e){}}}
     if(up){if(!['play','intro','result'].includes(view.n))render()}else once();

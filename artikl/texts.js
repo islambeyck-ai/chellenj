@@ -59,6 +59,15 @@ window.T = {
     later: 'Bu so‘zlar ertaga takrorlashga yana chiqadi.',
   },
 
+  /* boshqa Lektion ochilganda chiqadigan obuna oynasi */
+  gate: {
+    title: 'Botimiz sizga manzur kelayotganidan xursandmiz!',
+    text: 'Davom etish uchun nemis tili kanalimizga obuna bo‘lib qo‘ying.',
+    channel: 'Kanalga o‘tish', done: 'Obuna bo‘ldim', checking: 'Tekshirilmoqda…', opening: 'Ochilmoqda',
+    no: 'Obunangiz hali ko‘rinmadi. Kanalga obuna bo‘lib, yana bosing.',
+    inBot: 'Telegramda ochish',
+  },
+
   mistakes: {
     title: 'Mening xatolarim',
     empty: 'Bu yerda yodlashingiz kerak bo‘lgan so‘zlar yig‘iladi. Hozircha bo‘sh.',
