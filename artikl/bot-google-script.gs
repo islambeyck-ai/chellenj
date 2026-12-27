@@ -7,7 +7,7 @@
 // 4) Ilovadagi "Xato bormi?" xabarlarini faqat bot egasiga yetkazadi.
 // Sozlamalar: Project Settings -> Script Properties -> BOT_TOKEN, WEBAPP_URL.
 
-var CHANNEL = '';       // '@kanal_nomi'
+var CHANNEL = '@islambeyck';
 var CHANNEL_URL = '';   // bo'sh tursa, CHANNEL'dan yasaladi. Yopiq kanal uchun taklif havolasi
 var APP_URL = 'https://islambeyck-ai.github.io/chellenj/artikl/';
 
