@@ -158,7 +158,23 @@ async function confirmSub(el){
   el.disabled=false;el.textContent=T.gate.done;m.textContent=T.gate.no;buzz('warning');
 }
 function openLink(u){try{if(init)return tg.openTelegramLink(u)}catch(e){}window.open(u,'_blank','noopener')}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view.n==='gate')quiet()});
+/* Mini app kanalning ustida ochilgan bo'lsa, havola bosilganda ham joyidan qimirlamaydi va kanal ko'rinmaydi.
+   Shuning uchun ilova o'zi pastga tushmasa, uni yopamiz. Qayta kirganda G.w dagi Lektiondan davom etadi */
+let ch=0;
+const stay=()=>clearTimeout(ch);
+function openChannel(){
+  openLink(O.kanal);
+  if(!init)return;
+  const t=Date.now();stay();
+  ch=setTimeout(()=>{
+    if(document.hidden||tg.isActive===false||Date.now()-t>2500)return;
+    if(cloud)flush();
+    try{tg.close()}catch(e){}
+  },900);
+}
+const returned=()=>{if(view.n==='gate')quiet()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stay();else returned()});
+try{if(init&&v('8.0')){tg.onEvent('deactivated',stay);tg.onEvent('activated',returned)}}catch(e){}
 
 /* ---------- xato haqida yozish: xabar bot orqali faqat egasiga boradi ---------- */
 const canReport=!!(O.api&&init);
@@ -497,7 +513,7 @@ function showTip(el){
 const ACT={
   shut:(d,el)=>{const m=el.querySelector('.msg');m.textContent=f(T.locked,{n:d.n});m.style.fontWeight=600;el.classList.remove('no');void el.offsetWidth;el.classList.add('no');buzz('warning')},
   blank:d=>{P.cur=+d.j;render()},
-  back,level:()=>go({n:'level'}),lek:d=>enter(+d.l),chan:()=>openLink(O.kanal),inbot:()=>openLink(O.bot),subbed:(d,el)=>confirmSub(el),report,repclose:closeDlg,repsend:(d,el)=>sendReport(el),mist:()=>go({n:'mist'}),
+  back,level:()=>go({n:'level'}),lek:d=>enter(+d.l),chan:openChannel,inbot:()=>openLink(O.bot),subbed:(d,el)=>confirmSub(el),report,repclose:closeDlg,repsend:(d,el)=>sendReport(el),mist:()=>go({n:'mist'}),
   play:d=>open(view.n==='lek'?view.L:P.L,+d.r),
   review:()=>start(0,2,shuffle(due()).slice(0,30),{from:'home'}),
   fixm:d=>start(0,d.t==='a'?2:1,shuffle(bad(d.t)).slice(0,30),{from:'mist'}),
