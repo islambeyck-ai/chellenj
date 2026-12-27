@@ -134,7 +134,8 @@ ${window.SAMPLE?`<p class="mut">${T.sample}</p>`:''}</div>`;
   lek(){
     const L=view.L,x=A1[L],s=S[L],now=[1,2,3].find(r=>!s.r[r]);
     return `<header class="head">${topbar()}<div class="in"><h1>Lektion ${L}: ${esc(x.topic)}</h1><p>${f(T.home.known,{ok:known(L),n:x.keys.length})}</p></div></header><div class="in stack">
-${[1,2,3].map(r=>{const t=T.rounds[r],q=s.s[r],d=s.r[r];if(r===3&&!x.test.length)return '';
+${[1,2,3].map(r=>{const t=T.rounds[r],q=s.s[r],d=s.r[r],lk=lockedBy(L,r);if(r===3&&!testOf(L).length)return '';
+  if(lk)return `<button class="rd shut" data-act="shut" data-n="${lk}"><span><span class="mut">${f(T.round,{n:r})}</span><b>${t.name}</b><span class="mut msg" role="status">${t.sub}</span></span><span class="go">${I.lock}</span></button>`;
   return `<button class="rd${r===now?' now':''}" data-act="play" data-r="${r}"><span><span class="mut">${f(T.round,{n:r})}</span><b>${t.name}</b><span class="mut">${q?`${T.resume}: ${q.i+1}/${q.q.length}`:t.sub}</span></span><span>${d&&!q?`<span class="sc">${d.ok}/${d.n}</span>`:`<span class="go">${I.go}</span>`}</span></button>`}).join('')}
 <details><summary>${T.allWords} (${x.keys.length})</summary>${x.keys.map(row).join('')}</details></div>`;
   },
@@ -150,8 +151,8 @@ ${[1,2,3].map(r=>{const t=T.rounds[r],q=s.s[r],d=s.r[r];if(r===3&&!x.test.length
   play(){return P.r===1?cards():P.r===2?quiz():test()},
   result(){
     const n=P.q.length,ok=P.res.filter(Boolean).length,pc=ok/n*100,miss=P.q.filter((_,i)=>!P.res[i]);
-    const lv=T.result.levels.find(x=>pc>=x.min),nx=P.L&&P.r<3&&(P.r+1<3||A1[P.L].test.length)?P.r+1:0;
-    const ks=P.r===3?[...new Set(miss.map(i=>keyOf(A1[P.L].test[i])))]:miss;
+    const lv=T.result.levels.find(x=>pc>=x.min),nx=P.L&&P.r<3&&(P.r+1<3||testOf(P.L).length)?P.r+1:0;
+    const ks=P.r===3?[...new Set(P.wk||[])]:miss;
     return `<header class="res">${topbar()}<div class="in"><div class="big" role="img" aria-label="${f(T.result.score,{n,ok})}">${ok}<small>/${n}</small></div><div class="strip" aria-hidden="true">${P.res.map(x=>`<i${x?'':' class="x"'}></i>`).join('')}</div><p class="say2">${pick(lv.say,P.seed)}</p></div></header>
 <div class="in stack">${miss.length?`<button class="btn" data-act="retry">${f(T.result.retry,{n:miss.length})}</button>`:''}
 ${nx?`<button class="btn ${miss.length?'sec':'sun'}" data-act="play" data-r="${nx}">${f(T.result.next,{n:nx,w:T.rounds[nx].name})}</button>`:P.L&&A1[P.L+1]?`<button class="btn ${miss.length?'sec':'sun'}" data-act="lek" data-l="${P.L+1}">${T.result.nextL}</button>`:''}
@@ -162,7 +163,13 @@ ${ks.length?`<section><h2 style="margin:10px 0 8px">${T.result.missed}</h2>${ks.
 function render(){app.innerHTML=V[view.n]()}
 
 /* ---------- mashqni boshlash ---------- */
-const keyOf=t=>A1[P.L].keys.find(k=>W[k].w===t[2]);
+/* 2-raund 1-dan, 3-raund 2-dan keyin ochiladi. Bir marta ochilgan raund ochiq qoladi.
+   Qulf bo'lsa, avval tugatilishi kerak bo'lgan raund raqamini qaytaradi */
+function lockedBy(L,r){
+  const{r:d,s}=S[L];
+  if(r===1||d[r]||s[r]||d[r-1])return 0;
+  return lockedBy(L,r-1)||r-1;
+}
 /* P: {L,r,q,i,res,retry,from}. L=0 bo'lsa, xatolar yoki takrorlash mashqi (saqlanmaydi) */
 function start(L,r,q,extra){
   P={L,r,q,i:0,res:[],seed:Math.floor(Math.random()*99),step:0,streak:0,...extra};
@@ -170,20 +177,22 @@ function start(L,r,q,extra){
 }
 const INTRO=2200;
 function intro(){go({n:'intro'});later(()=>{if(view.n==='intro')go({n:'play'})},INTRO)}
+const pack=(i,res)=>({q:P.q,i,res,retry:P.retry?1:0,wk:P.wk||[]});
 function keep(){
   if(!P.L)return;
   const s=S[P.L].s;
-  if(P.i>=P.q.length)delete s[P.r];else s[P.r]={q:P.q,i:P.i,res:P.res,retry:P.retry?1:0};
+  if(P.i>=P.q.length)delete s[P.r];else s[P.r]=pack(P.i,P.res);
   save(P.L);
 }
 function open(L,r){
-  const x=A1[L],s=S[L].s[r];
-  const valid=r===3?i=>!!x.test[i]:k=>x.keys.includes(k);
-  if(s&&s.q.every(valid)&&s.i<s.q.length){P={L,r,q:s.q,i:s.i,res:s.res,retry:!!s.retry,seed:s.i,step:0,streak:0};return intro()}
-  start(L,r,r===1?x.keys.slice():r===2?shuffle(x.keys):shuffle(x.test.map((_,i)=>i)));
+  if(lockedBy(L,r))return;
+  const x=A1[L],s=S[L].s[r],ts=testOf(L).map(t=>t[0]);
+  const valid=r===3?t=>ts.includes(t):k=>x.keys.includes(k);
+  if(s&&s.q.every(valid)&&s.i<s.q.length){P={L,r,q:s.q,i:s.i,res:s.res,retry:!!s.retry,wk:s.wk||[],seed:s.i,step:0,streak:0};return intro()}
+  start(L,r,r===1?x.keys.slice():r===2?shuffle(x.keys):shuffle(ts));
 }
 function advance(ok){
-  P.res[P.i]=ok?1:0;P.i++;P.step=0;P.ans=null;
+  P.res[P.i]=ok?1:0;P.i++;P.step=0;P.ans=null;P.sel=[];P.cur=0;
   if(P.i>=P.q.length){
     if(P.L&&!P.retry)S[P.L].r[P.r]={ok:P.res.filter(Boolean).length,n:P.q.length};
     keep();return go({n:'result'});
@@ -266,31 +275,61 @@ function quiz(){
 ${z===2?`<div class="uz">${esc(x.uz)}</div><div class="more">${x.pl?f(T.plural,{w:'die '+esc(x.pl)}):T.noPlural}</div>${rule(x)||!P.ok?`<div class="rule">${esc(rule(x)||T.noRule)}</div>`:''}`:''}</div>
 <div class="opts">${z===2?nextBtn:['der','die','das'].map(a=>`<button class="opt ${a}" data-act="ans" data-a="${a}">${a}</button>`).join('')}</div></div>`;
 }
-const CASE={nom:['der','die','das'],akk:['der','den','die','das'],dat:['der','den','dem','das']};
-function why(q,x){
-  if(q[3]==='nom')return `${x.k}: gapning egasi, artikl o‘zgarmaydi`;
-  const c=q[3]==='akk'?'Akkusativ':'Dativ';
-  return `${q[4]} + ${c}: ${x.a===q[1]?`${x.a} o‘zgarmaydi`:`${x.a} → ${q[1]}`}`;
+/* savol turlari: tugmalar va har artiklga to'g'ri javob */
+const KIND={
+  nom:{opts:['der','die','das'],der:'der',die:'die',das:'das'},
+  ein:{opts:['ein','eine'],der:'ein',die:'eine',das:'ein'},
+  pron:{opts:['er','sie','es'],der:'er',die:'sie',das:'es'},
+  akk:{opts:['der','den','die','das'],der:'den',die:'die',das:'das'},
+  dat:{opts:['der','den','dem','das'],der:'dem',die:'der',das:'dem'},
+};
+/* shu Lektiongacha o'tilgan grammatikaga mos savollar */
+function testOf(L){
+  const g=new Set(LK.filter(l=>l<=L).flatMap(l=>A1[l].gram||[]));
+  return (A1[L].test||[]).filter(q=>q.slice(1).every(b=>g.has(b.split(' ')[0])));
+}
+function blanks(q,L){
+  return q.slice(1).map(b=>{const[kind,w,by]=b.split(' '),k=all().find(k=>W[k].w===w&&W[k].L<=L),x=W[k];return {kind,k,x,by,ans:KIND[kind][x.a]}});
+}
+const question=()=>{const q=testOf(P.L).find(t=>t[0]===P.q[P.i]);return {q,bs:blanks(q,P.L)}};
+function why({kind,x,by,ans}){
+  if(kind==='nom')return `Gapning egasi: ${x.k}`;
+  if(kind==='ein')return `${x.k} → ${ans} ${x.w}`;
+  if(kind==='pron')return `${x.k} → ${ans}`;
+  return `${by} + ${kind==='akk'?'Akkusativ':'Dativ'}: ${x.a===ans?`${x.a} o‘zgarmaydi`:`${x.a} → ${ans}`}`;
 }
 function test(){
-  const q=A1[P.L].test[P.q[P.i]],x=W[keyOf(q)],z=P.step;
-  const words=q[0].split(' ').map((t,i)=>{
-    if(t==='_'){let s=z===1?P.ans:q[1];if(i===0)s=s[0].toUpperCase()+s.slice(1);return `<span class="pill ${x.a}${z===2?' on':''}">${z?s:dots}</span>`}
-    const[,w,p]=t.match(/^([\p{L}]+)(.*)$/u);return `<span class="tok" role="button" tabindex="0" data-act="tip" data-w="${esc(w)}">${esc(w)}</span>${esc(p)}`}).join(' ');
-  const full=q[0].replace('_',q[1]).replace(/^./,c=>c.toUpperCase());
-  return progbar()+`<div class="in play"><div class="card${cls()}">${fb()}${z===2?sayBtn(full):''}<div class="sen">${words}</div>${z===2?`<div class="rule">${esc(why(q,x))}</div>`:''}</div>
+  const{q,bs}=question(),z=P.step,sel=P.sel||(P.sel=[]),cur=P.cur||0;
+  let n=0,cap=true;
+  const words=q[0].split(' ').map(t=>{
+    const m=t.match(/^(_|\p{L}+)(.*)$/u),up=cap;cap=/[.?!]$/.test(t);
+    if(m[1]!=='_')return `<span class="tok" role="button" tabindex="0" data-act="tip" data-w="${esc(m[1])}">${esc(m[1])}</span>${esc(m[2])}`;
+    const j=n++,b=bs[j];let s=z===2?b.ans:sel[j];if(s&&up)s=s[0].toUpperCase()+s.slice(1);
+    const two=bs.length>1&&!z;
+    return `<span class="pill ${b.x.a}${z===2?' on':''}${two&&j===cur?' cur':''}"${two?` role="button" tabindex="0" data-act="blank" data-j="${j}"`:''}>${s||dots}</span>${esc(m[2])}`}).join(' ');
+  const full=bs.reduce((s,b)=>s.replace('_',b.ans),q[0]).replace(/(^|[.?!] )(\p{L})/gu,(m,a,c)=>a+c.toUpperCase());
+  const ex=bs.length>1&&!P.ok?bs.filter((b,j)=>sel[j]!==b.ans):bs;
+  const opts=KIND[bs[cur].kind].opts;
+  return progbar()+`<div class="in play"><div class="card${sel.length&&!z?'':cls()}">${fb()}${z===2?sayBtn(full):''}<div class="sen">${words}</div>${z===2?`<div class="rule">${ex.map(b=>esc(why(b))).join('<br>')}</div>`:''}</div>
 <p class="mut hint">${z?'':T.glossHint}</p>
-<div class="opts${CASE[q[3]].length>3?' four':''}">${z===2?nextBtn:CASE[q[3]].map(a=>`<button class="opt n" data-act="ans" data-a="${a}">${a}</button>`).join('')}</div></div>`;
+<div class="opts${opts.length===4?' four':opts.length===2?' two':''}">${z===2?nextBtn:opts.map(a=>`<button class="opt n" data-act="ans" data-a="${a}">${a}</button>`).join('')}</div></div>`;
 }
 function answer(a){
   if(P.step)return;closeTip();
-  let right,k;
-  if(P.r===3){const q=A1[P.L].test[P.q[P.i]];right=q[1];k=keyOf(q)}else{k=P.q[P.i];right=W[k].a}
-  P.ans=a;P.ok=a===right;P.streak=P.ok?P.streak+1:0;P.step=1;
-  /* gapdagi xato kelishik xatosi bo'lishi mumkin, shuning uchun so'z holatini faqat 2-raund o'zgartiradi */
-  if(P.r===2){P.ok?markRight(k):markWrong(k);save(W[k].L)}
+  if(P.r===3){
+    const{bs}=question(),cur=P.cur||0;
+    P.sel[cur]=a;
+    const rest=bs.findIndex((_,j)=>!P.sel[j]);
+    if(rest>=0){P.cur=rest;buzz('tap');return render()}
+    const miss=bs.filter((b,j)=>P.sel[j]!==b.ans).map(b=>b.k);
+    P.ok=!miss.length;P.wk=[...(P.wk||[]),...miss];
+  }else{
+    /* gapdagi xato kelishik xatosi bo'lishi mumkin, shuning uchun so'z holatini faqat 2-raund o'zgartiradi */
+    const k=P.q[P.i];P.ans=a;P.ok=a===W[k].a;P.ok?markRight(k):markWrong(k);save(W[k].L);
+  }
+  P.streak=P.ok?P.streak+1:0;P.step=1;
   /* yarim yo'lda chiqib ketsa ham javob saqlansin */
-  if(P.L&&P.i+1<P.q.length){S[P.L].s[P.r]={q:P.q,i:P.i+1,res:[...P.res,P.ok?1:0],retry:P.retry?1:0};save(P.L)}
+  if(P.L&&P.i+1<P.q.length){S[P.L].s[P.r]=pack(P.i+1,[...P.res,P.ok?1:0]);save(P.L)}
   buzz(P.ok?'success':'error');render();
   later(()=>{if(view.n==='play'&&P&&P.step===1){P.step=2;P.at=Date.now();render()}},FLASH);
 }
@@ -308,6 +347,8 @@ function showTip(el){
 
 /* ---------- bosishlar ---------- */
 const ACT={
+  shut:(d,el)=>{const m=el.querySelector('.msg');m.textContent=f(T.locked,{n:d.n});m.style.fontWeight=600;el.classList.remove('no');void el.offsetWidth;el.classList.add('no');buzz('warning')},
+  blank:d=>{P.cur=+d.j;render()},
   back,level:()=>go({n:'level'}),lek:d=>go({n:'lek',L:+d.l}),mist:()=>go({n:'mist'}),
   play:d=>open(view.n==='lek'?view.L:P.L,+d.r),
   review:()=>start(0,2,shuffle(due()).slice(0,30),{from:'home'}),

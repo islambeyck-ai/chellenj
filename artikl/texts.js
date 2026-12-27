@@ -22,7 +22,7 @@ window.T = {
   },
   round: '{n}-raund',
   start: 'Boshlash', resume: 'Davom etish', again: 'Qayta o‘tish',
-  noTest: 'Test hali qo‘shilmagan',
+  locked: 'Avval {n}-raundni tugating',
   allWords: 'Hamma so‘zlar',
 
   /* 1-raund savatlari */

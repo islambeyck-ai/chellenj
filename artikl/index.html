@@ -71,6 +71,7 @@ svg{display:block}
 .rd.now{background:var(--sun);color:var(--on-sun)}.rd.now .mut{color:inherit}
 .rd .go{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--ink);color:var(--bg)}
 .rd.now .go{background:#1b1910;color:#fff}
+.rd.shut b,.rd.shut .mut{color:var(--mut)}.rd.shut .go{background:none;color:var(--mut)}.rd.no{animation:shake .32s}.rd.no .msg{color:var(--ink)}
 .sc{font-weight:600;font-size:15px}
 details summary{min-height:48px;display:flex;align-items:center;font-weight:600;cursor:pointer}
 .w{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);min-height:48px}
@@ -112,6 +113,8 @@ details summary{min-height:48px;display:flex;align-items:center;font-weight:600;
 .btn{width:100%;min-height:58px;border-radius:20px;background:var(--ink);color:var(--bg);font-weight:600;font-size:17px;text-align:center;padding:8px 18px}
 .btn.sun{background:var(--sun);color:var(--on-sun)}
 .btn.sec{background:var(--soft);color:var(--ink)}
+.opts.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pill.cur{box-shadow:0 0 0 3px var(--on-sun)}.sen .pill{cursor:inherit}
 .opts .btn{grid-column:1/-1;min-height:72px}
 .link{color:var(--mut);font-size:14px;text-align:center;align-self:center;padding:0 12px}
 .sen{font-size:clamp(23px,6.6vw,30px);font-weight:500;line-height:1.75;text-align:center}
@@ -139,8 +142,8 @@ details summary{min-height:48px;display:flex;align-items:center;font-weight:600;
 <body>
 <main id="app"></main>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script src="texts.js?v=1"></script>
-<script src="words.js?v=1"></script>
-<script src="app.js?v=1"></script>
+<script src="texts.js?v=2"></script>
+<script src="words.js?v=2"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>

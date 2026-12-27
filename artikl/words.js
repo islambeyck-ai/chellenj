@@ -1,10 +1,14 @@
 /* A1 so'zlari. NAMUNA: haqiqiy Momente ro'yxati kelgach almashtiriladi.
    words: [artikl, ot, ko'pligi, tarjimasi, (ixtiyoriy) eslatma]
-   test:  [gap ("_" = bo'sh joy), to'g'ri javob, ot, kelishik: nom | akk | dat, (akk/dat uchun) sababchi so'z] */
+   gram:  shu Lektionda yangi o'tilgan grammatika. Oldingi Lektionlarniki o'z-o'zidan qo'shiladi:
+          nom (der/die/das), ein (ein/eine), pron (er/sie/es), akk (den), dat (dem/der)
+   test:  [gap ("_" = bo'sh joy), har bo'sh joy uchun 'tur Ot sababchi_so'z']
+          To'g'ri javobni ilova so'zning artiklidan o'zi hisoblaydi.
+          Grammatikasi hali o'tilmagan savol ilovada chiqmaydi. */
 window.SAMPLE = true;
 window.LEKTIONEN = 24;
 window.A1 = {
-  1: { topic: 'Uy', words: [
+  1: { topic: 'Uy', gram: ['nom', 'ein', 'pron'], words: [
     ['der', 'Tisch', 'Tische', 'stol'],
     ['die', 'Lampe', 'Lampen', 'chiroq'],
     ['das', 'Bett', 'Betten', 'karavot'],
@@ -35,18 +39,18 @@ window.A1 = {
     ['das', 'Handy', 'Handys', 'mobil telefon'],
     ['das', 'Regal', 'Regale', 'javon'],
   ], test: [
-    ['_ Tisch ist neu.', 'der', 'Tisch', 'nom'],
-    ['_ Wohnung ist groß.', 'die', 'Wohnung', 'nom'],
-    ['Wo ist _ Bad?', 'das', 'Bad', 'nom'],
-    ['_ Schrank ist sehr alt.', 'der', 'Schrank', 'nom'],
-    ['_ Küche ist klein, aber schön.', 'die', 'Küche', 'nom'],
-    ['Wie viel kostet _ Sofa?', 'das', 'Sofa', 'nom'],
-    ['Hier ist _ Schlüssel.', 'der', 'Schlüssel', 'nom'],
-    ['_ Lampe ist nicht teuer.', 'die', 'Lampe', 'nom'],
-    ['_ Zimmer ist hell.', 'das', 'Zimmer', 'nom'],
-    ['Ist _ Garten groß?', 'der', 'Garten', 'nom'],
+    ['Wo ist _ Schlüssel?', 'nom Schlüssel'],
+    ['Wie viel kostet _ Sofa?', 'nom Sofa'],
+    ['Das ist _ Lampe.', 'ein Lampe'],
+    ['Hier ist _ Stuhl.', 'ein Stuhl'],
+    ['Ist das _ Regal?', 'ein Regal'],
+    ['Mein Handy ist neu. _ ist super.', 'pron Handy'],
+    ['Meine Wohnung ist klein, aber _ ist schön.', 'pron Wohnung'],
+    ['Wo ist mein Computer? _ ist nicht hier.', 'pron Computer'],
+    ['_ Tisch ist groß, aber _ Lampe ist klein.', 'nom Tisch', 'nom Lampe'],
+    ['Hier ist _ Küche und dort ist _ Bad.', 'nom Küche', 'nom Bad'],
   ] },
-  2: { topic: 'Ovqat', words: [
+  2: { topic: 'Ovqat', gram: ['akk'], words: [
     ['das', 'Brot', 'Brote', 'non'],
     ['der', 'Apfel', 'Äpfel', 'olma'],
     ['die', 'Milch', '', 'sut'],
@@ -66,18 +70,18 @@ window.A1 = {
     ['das', 'Restaurant', 'Restaurants', 'restoran'],
     ['die', 'Rechnung', 'Rechnungen', 'hisob'],
   ], test: [
-    ['Ich kaufe _ Käse.', 'den', 'Käse', 'akk', 'kaufen'],
-    ['Wir essen _ Suppe.', 'die', 'Suppe', 'akk', 'essen'],
-    ['Trinkst du _ Kaffee?', 'den', 'Kaffee', 'akk', 'trinken'],
-    ['_ Brot ist frisch.', 'das', 'Brot', 'nom'],
-    ['Ich nehme _ Fisch.', 'den', 'Fisch', 'akk', 'nehmen'],
-    ['Wo ist _ Milch?', 'die', 'Milch', 'nom'],
-    ['Er isst _ Apfel.', 'den', 'Apfel', 'akk', 'essen'],
-    ['_ Kuchen ist sehr gut.', 'der', 'Kuchen', 'nom'],
-    ['Ich trinke _ Wasser.', 'das', 'Wasser', 'akk', 'trinken'],
-    ['Wir möchten _ Rechnung, bitte.', 'die', 'Rechnung', 'akk', 'möchten'],
+    ['Ich kaufe _ Käse.', 'akk Käse kaufen'],
+    ['Trinkst du _ Kaffee?', 'akk Kaffee trinken'],
+    ['Heute essen wir _ Suppe.', 'akk Suppe essen'],
+    ['Er isst _ Apfel.', 'akk Apfel essen'],
+    ['Wir möchten _ Rechnung, bitte.', 'akk Rechnung möchten'],
+    ['Ich nehme _ Fisch und _ Wasser.', 'akk Fisch nehmen', 'akk Wasser nehmen'],
+    ['_ Kuchen ist gut, aber ich esse _ Brot.', 'nom Kuchen', 'akk Brot essen'],
+    ['Das ist _ Tomate.', 'ein Tomate'],
+    ['Wo ist _ Milch?', 'nom Milch'],
+    ['Mein Brötchen ist nicht frisch. _ ist alt.', 'pron Brötchen'],
   ] },
-  3: { topic: 'Shahar', words: [
+  3: { topic: 'Shahar', gram: ['dat'], words: [
     ['die', 'Stadt', 'Städte', 'shahar'],
     ['der', 'Bus', 'Busse', 'avtobus'],
     ['die', 'Straße', 'Straßen', 'ko‘cha'],
@@ -95,16 +99,16 @@ window.A1 = {
     ['die', 'Universität', 'Universitäten', 'universitet'],
     ['das', 'Museum', 'Museen', 'muzey'],
   ], test: [
-    ['Ich fahre mit _ Bus.', 'dem', 'Bus', 'dat', 'mit'],
-    ['Wir suchen _ Bahnhof.', 'den', 'Bahnhof', 'akk', 'suchen'],
-    ['Sie fährt mit _ Straßenbahn.', 'der', 'Straßenbahn', 'dat', 'mit'],
-    ['_ Museum ist heute offen.', 'das', 'Museum', 'nom'],
-    ['Ich fahre mit _ Fahrrad.', 'dem', 'Fahrrad', 'dat', 'mit'],
-    ['_ Stadt ist sehr schön.', 'die', 'Stadt', 'nom'],
-    ['Er kauft _ Auto.', 'das', 'Auto', 'akk', 'kaufen'],
-    ['Fährst du mit _ Zug?', 'dem', 'Zug', 'dat', 'mit'],
-    ['Wo ist _ Supermarkt?', 'der', 'Supermarkt', 'nom'],
-    ['Ich sehe _ Park.', 'den', 'Park', 'akk', 'sehen'],
+    ['Ich fahre mit _ Bus.', 'dat Bus mit'],
+    ['Heute fährt sie mit _ Straßenbahn.', 'dat Straßenbahn mit'],
+    ['Fährst du mit _ Fahrrad?', 'dat Fahrrad mit'],
+    ['Ich nehme _ Bus und du fährst mit _ Auto.', 'akk Bus nehmen', 'dat Auto mit'],
+    ['Wir suchen _ Bahnhof.', 'akk Bahnhof suchen'],
+    ['Siehst du _ Park?', 'akk Park sehen'],
+    ['Er kauft _ Auto.', 'akk Auto kaufen'],
+    ['Ist das _ Schule?', 'ein Schule'],
+    ['Wo ist mein Fahrrad? _ ist nicht hier.', 'pron Fahrrad'],
+    ['_ Museum ist offen, aber _ Supermarkt ist zu.', 'nom Museum', 'nom Supermarkt'],
   ] },
 };
 /* test gaplaridagi otdan boshqa so'zlar tarjimasi */
@@ -113,5 +117,6 @@ window.GLOSS = {
   'schön': 'chiroyli', wie: 'qanday', viel: 'ko‘p (wie viel: qancha)', kostet: 'turadi (narxi)', hier: 'bu yerda', nicht: 'emas', teuer: 'qimmat', hell: 'yorug‘',
   ich: 'men', kaufe: 'sotib olaman', kauft: 'sotib oladi', wir: 'biz', essen: 'yeymiz', trinkst: 'ichasan', du: 'sen', frisch: 'yangi, issiq', nehme: 'olaman',
   er: 'u (erkak)', isst: 'yeydi', gut: 'yaxshi', trinke: 'ichaman', 'möchten': 'xohlaymiz', bitte: 'iltimos', fahre: 'boraman (transportda)',
+  das: 'bu', mein: 'mening', meine: 'mening', super: 'zo‘r', dort: 'u yerda', und: 'va', esse: 'yeyman', siehst: 'ko‘ryapsan', zu: 'yopiq',
   mit: 'bilan, …da', suchen: 'qidiryapmiz', sie: 'u (ayol)', 'fährt': 'boradi (transportda)', heute: 'bugun', offen: 'ochiq', 'fährst': 'borasan (transportda)', sehe: 'ko‘ryapman',
 };
