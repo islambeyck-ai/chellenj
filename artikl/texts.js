@@ -24,6 +24,7 @@ window.T = {
   start: 'Boshlash', paused: 'Tugatilmagan: {n} tadan {i} tasi o‘tildi',
   locked: 'Avval {n}-raundni tugating',
   allWords: 'Hamma so‘zlar',
+  extra: { title: 'Qo‘shimcha so‘zlar', sub: 'Darsda kamroq uchraydi, yodlash ixtiyoriy.', cards: 'Yodlayman', quiz: 'Topaman' },
 
   /* 1-raund savatlari */
   bins: { a: 'Artiklini yodlayman', t: 'Ma’nosini yodlayman', ok: 'Yodladim' },
@@ -64,7 +65,6 @@ window.T = {
     a: 'Artiklini yodlayman', t: 'Ma’nosini yodlayman', go: 'Mashq qilish',
     note: 'So‘zni mashqda to‘g‘ri topsangiz, bu ro‘yxatdan chiqadi.',
   },
-  plural: 'Ko‘pligi: {w}', noPlural: 'Ko‘pligi ishlatilmaydi',
+  plural: 'Ko‘pligi: {w}', noPlural: 'Ko‘pligi odatda ishlatilmaydi',
   listen: 'Tinglash', back: 'Orqaga',
-  sample: 'Hozir namuna so‘zlar turibdi. Momente so‘zlari qo‘shilgach almashtiriladi.',
 };

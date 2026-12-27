@@ -9,7 +9,11 @@ const day=(n=0)=>{const d=new Date();d.setDate(d.getDate()+n);return d.getFullYe
 
 /* ---------- so'zlar: kalit "der Tisch" ---------- */
 const W={},LK=Object.keys(A1).map(Number);
-for(const L of LK)A1[L].keys=A1[L].words.map(([a,w,pl,uz,note])=>{const k=a+' '+w;W[k]={k,a,w,pl,uz,note,L};return k});
+{
+  const add=(L,ex)=>([a,w,pl,uz,note,hint,alt])=>{const k=a+' '+w;W[k]={k,a,w,pl,uz,note,hint,alt,L,ex};return k};
+  /* keys: raundlardagi asosiy so'zlar, more: ixtiyoriy qo'shimcha so'zlar */
+  for(const L of LK){A1[L].keys=A1[L].words.map(add(L,false));A1[L].more=(A1[L].extra||[]).map(add(L,true))}
+}
 
 /* artikl qoidalari: faqat artikl qoidaga mos kelsa ko'rsatiladi */
 const RULES=[
@@ -19,6 +23,7 @@ const RULES=[
   [/(ismus|ling)$/,'der',e=>`-${e} bilan tugasa, der`],
   [/(um|ment)$/,'das',e=>`-${e} bilan tugasa, ko‘pincha das`],
   [/(e)$/,'die',()=>'-e bilan tugasa, ko‘pincha die'],
+  [/(ik)$/,'die',()=>'-ik bilan tugasa, ko‘pincha die'],
   [/.{3}(er)$/,'der',()=>'-er bilan tugasa, ko‘pincha der'],
 ];
 function rule(x){
@@ -41,7 +46,7 @@ const buzz=t=>{try{if(user&&v('6.1'))t==='tap'?tg.HapticFeedback.impactOccurred(
 /* ---------- natijalarni saqlash: har Lektion alohida ----------
    w: {kalit:{a:1 artikli topilmagan, t:1 tarjimasi topilmagan, m:1 yod bo'lgan, d:takrorlash kuni, iv:oraliq}}
    r: {raund:{ok,n}}   s: {raund:tugallanmagan mashq}   u: vaqt */
-const LS='artikl-'+(user?user.id:'web')+'-';
+const LS='artikl2-'+(user?user.id:'web')+'-';
 const S={};
 const blank=()=>({w:{},r:{},s:{},u:0});
 const fix=o=>o&&typeof o==='object'&&o.w&&o.r&&o.s?o:null;
@@ -55,14 +60,38 @@ function save(L){
 function flush(){
   clearTimeout(ct);
   for(const L of dirty){
-    let j=JSON.stringify(S[L]);if(j.length>4096)j=JSON.stringify({...S[L],s:{}});
-    try{cloud.setItem('l'+L,j,()=>{})}catch(e){}
+    let j=encode(L,true);if(j.length>4096)j=encode(L,false);
+    try{cloud.setItem('a'+L,j,()=>{})}catch(e){}
   }
   dirty.clear();
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&cloud)flush()});
 const st=k=>S[W[k].L].w[k]||(S[W[k].L].w[k]={});
 const get=k=>S[W[k].L].w[k]||{};
+/* Telegram xotirasida bitta yozuv 4096 belgigacha, shuning uchun u yerga ixcham ko'rinishda yoziladi:
+   "der Tisch":{m:1,iv:7,d:"2026-12-27"} -> "rTisch:4:7:20814" */
+const DAY=864e5,CODE={der:'r',die:'e',das:'s'},DEC={r:'der',e:'die',s:'das'};
+const zip=k=>CODE[k.slice(0,3)]+k.slice(4),unzip=k=>DEC[k[0]]+' '+k.slice(1);
+/* raunddagi so'zlar ro'yxatdagi o'rni bilan yoziladi. Ro'yxat keyin o'zgarsa (h mos kelmasa),
+   tugallanmagan raund boshidan boshlanadi, o'rganilgan so'zlar esa saqlanib qoladi */
+const listId=L=>{let h=0;for(const c of A1[L].keys.join())h=(h*31+c.charCodeAt(0))|0;return h};
+function encode(L,withS){
+  const o=S[L],ix=k=>A1[L].keys.indexOf(k);
+  const w=Object.entries(o.w).map(([k,x])=>[zip(k),(x.a?1:0)|(x.t?2:0)|(x.m?4:0),x.iv||'',x.d?Date.parse(x.d)/DAY:''].join(':')).join(',');
+  const s={};
+  if(withS)for(const r in o.s){const q=o.s[r];s[r]={...q,q:r==='3'?q.q:q.q.map(ix),res:q.res.join(''),wk:(q.wk||[]).map(ix)}}
+  return JSON.stringify({w,r:o.r,s,u:o.u,h:listId(L)});
+}
+function decode(L,j){
+  const o=JSON.parse(j),w={},at=i=>A1[L].keys[i];
+  if(o.h!==listId(L))o.s={};delete o.h;
+  for(const e of o.w?o.w.split(','):[]){
+    const[k,fl,iv,d]=e.split(':'),x=w[unzip(k)]={};
+    if(fl&1)x.a=1;if(fl&2)x.t=1;if(fl&4)x.m=1;if(iv)x.iv=+iv;if(d)x.d=new Date(d*DAY).toISOString().slice(0,10);
+  }
+  for(const r in o.s){const q=o.s[r];if(r!=='3')q.q=q.q.map(at);q.res=[...q.res].map(Number);q.wk=q.wk.map(at)}
+  return fix({...o,w});
+}
 const known=L=>A1[L].keys.filter(k=>get(k).m).length;
 const all=()=>Object.keys(W);
 const due=()=>all().filter(k=>{const o=get(k);return o.d&&o.d<=day()});
@@ -107,37 +136,38 @@ function go(x){shown=Date.now();timers.forEach(clearTimeout);timers=[];view=x;cl
   try{if(user&&v('6.1'))x.n==='home'?tg.BackButton.hide():tg.BackButton.show()}catch(e){}}
 function back(){
   const n=view.n;
-  if(n==='play'||n==='intro'||n==='result'){const L=P&&P.L,from=P&&P.from;P=null;return go(L?{n:'lek',L}:{n:from||'home'})}
+  if(n==='play'||n==='intro'||n==='result'){const L=P&&P.L,from=P&&P.from,P0=P&&P.fl;P=null;return go(L?{n:'lek',L}:{n:from||'home',L:P0})}
   go(n==='lek'?{n:'level'}:{n:'home'});
 }
 const topbar=x=>`<div class="in top"><button class="ic" data-act="back" aria-label="${T.back}">${I.back}</button>${x||''}</div>`;
 const V={
   home(){
-    const n=all().length,ok=all().filter(k=>get(k).m).length,d=due().length,m=new Set([...bad('a'),...bad('t')]).size;
+    const base=all().filter(k=>!W[k].ex),n=base.length,ok=base.filter(k=>get(k).m).length,d=due().length,m=new Set([...bad('a'),...bad('t')]).size;
     return `<header class="hero"><div class="in"><div class="fan" aria-hidden="true"><div class="der"><b>der</b>Tisch</div><div class="das"><b>das</b>Bett</div><div class="die"><b>die</b>Lampe</div></div>
 <h1>${T.home.title}</h1><p>${T.home.sub}</p></div></header>
 <div class="in stack"><button class="lv" data-act="level"><b>A1</b><span>${f(T.home.known,{ok,n})}<span class="bar"><i style="width:${ok/n*100}%"></i></span></span>${I.go}</button>
 <div class="locks">${['A2','B1','B2'].map(x=>`<div class="lock"><div><b>${x}</b>${I.lock}</div><span>${T.home.soon}</span></div>`).join('')}</div>
 <div>${d?`<button class="line" data-act="review"><span><b>${T.home.review}</b><span class="mut">${f(T.home.reviewSub,{n:d})}</span></span><span class="count">${d}</span></button>`:''}
 <button class="line" data-act="mist"><span><b>${T.home.mistakes}</b><span class="mut">${m?f(T.home.mistakesSub,{n:m}):T.home.mistakesNone}</span></span><span class="count${m?'':' z'}">${m}</span></button></div>
-${window.SAMPLE?`<p class="mut">${T.sample}</p>`:''}</div>`;
+</div>`;
   },
   level(){
     let h='';
     for(let L=1;L<=window.LEKTIONEN;L++){
       const x=A1[L];
-      h+=x?`<button class="line" data-act="lek" data-l="${L}"><span class="num">${L}</span><span><b>Lektion ${L} · ${esc(x.topic)}</b><span class="bar"><i style="width:${known(L)/x.keys.length*100}%"></i></span></span><span class="mut">${known(L)}/${x.keys.length}</span></button>`
+      h+=x?`<button class="line" data-act="lek" data-l="${L}"><span class="num">${L}</span><span><b>Lektion ${L}</b><span class="mut">${esc(x.topic)}</span><span class="bar"><i style="width:${known(L)/x.keys.length*100}%"></i></span></span><span class="mut">${known(L)}/${x.keys.length}</span></button>`
         :`<div class="line off"><span class="num">${L}</span><span>Lektion ${L}<br><span class="mut">${T.level.empty}</span></span></div>`;
     }
     return `<header class="head">${topbar()}<div class="in"><h1>${T.level.title}</h1><p>${T.level.sub}</p></div></header><div class="in list">${h}</div>`;
   },
   lek(){
     const L=view.L,x=A1[L],s=S[L],now=[1,2,3].find(r=>!s.r[r]);
-    return `<header class="head">${topbar()}<div class="in"><h1>Lektion ${L}: ${esc(x.topic)}</h1><p>${f(T.home.known,{ok:known(L),n:x.keys.length})}</p></div></header><div class="in stack">
+    return `<header class="head">${topbar()}<div class="in"><h1>Lektion ${L}</h1><p><b>${esc(x.title)}</b><br>${esc(x.topic)}</p><p>${f(T.home.known,{ok:known(L),n:x.keys.length})}</p></div></header><div class="in stack">
 ${[1,2,3].map(r=>{const t=T.rounds[r],q=s.s[r],d=s.r[r],lk=lockedBy(L,r);if(r===3&&!testOf(L).length)return '';
   if(lk)return `<button class="rd shut" data-act="shut" data-n="${lk}"><span><span class="mut">${f(T.round,{n:r})}</span><b>${t.name}</b><span class="mut msg" role="status">${t.sub}</span></span><span class="go">${I.lock}</span></button>`;
   return `<button class="rd${r===now?' now':''}" data-act="play" data-r="${r}"><span><span class="mut">${f(T.round,{n:r})}</span><b>${t.name}</b><span class="mut">${q?f(T.paused,{i:q.i,n:q.q.length}):d?f(t.done,{ok:d.ok,n:d.n}):t.sub}</span></span><span>${d&&!q?`<span class="go tick">${I.ok}</span>`:`<span class="go">${I.go}</span>`}</span></button>`}).join('')}
-<details><summary>${T.allWords} (${x.keys.length})</summary>${x.keys.map(row).join('')}</details></div>`;
+<details><summary>${T.allWords} (${x.keys.length})</summary>${x.keys.map(row).join('')}</details>
+${x.more.length?`<details><summary>${T.extra.title} (${x.more.length})</summary><p class="mut" style="margin-bottom:12px">${T.extra.sub}</p><div class="pair"><button class="btn sun" data-act="extra" data-r="1">${T.extra.cards}</button><button class="btn sun" data-act="extra" data-r="2">${T.extra.quiz}</button></div>${x.more.map(row).join('')}</details>`:''}</div>`;
   },
   mist(){
     const g=['a','t'].map(t=>[t,bad(t)]);
@@ -156,7 +186,7 @@ ${[1,2,3].map(r=>{const t=T.rounds[r],q=s.s[r],d=s.r[r],lk=lockedBy(L,r);if(r===
     return `<header class="res">${topbar()}<div class="in"><div class="big" role="img" aria-label="${f(T.result.score,{n,ok})}">${ok}<small>/${n}</small></div><div class="strip" aria-hidden="true">${P.res.map(x=>`<i${x?'':' class="x"'}></i>`).join('')}</div><p class="say2">${pick(lv.say,P.seed)}</p></div></header>
 <div class="in stack">${miss.length?`<button class="btn" data-act="retry">${f(T.result.retry,{n:miss.length})}</button>`:''}
 ${nx?`<button class="btn ${miss.length?'sec':'sun'}" data-act="play" data-r="${nx}">${f(T.result.next,{n:nx,w:T.rounds[nx].name})}</button>`:P.L&&A1[P.L+1]?`<button class="btn ${miss.length?'sec':'sun'}" data-act="lek" data-l="${P.L+1}">${T.result.nextL}</button>`:''}
-<button class="btn sec" data-act="back">${P.L?T.result.back:T.result.home}</button>
+<button class="btn sec" data-act="back">${P.L||P.fl?T.result.back:P.from==='mist'?T.back:T.result.home}</button>
 ${ks.length?`<section><h2 style="margin:10px 0 8px">${T.result.missed}</h2>${ks.map(row).join('')}${P.r===2?`<p class="mut" style="margin-top:10px">${T.result.later}</p>`:''}</section>`:''}</div>`;
   },
 };
@@ -211,7 +241,7 @@ function cards(){
 <button class="link" data-act="undo"${P.prev?'':' style="visibility:hidden"'}>${T.undo}</button></div>`;
 }
 const cardIn=(x,z)=>`${z?sayBtn(x.k):''}<div class="wd" style="font-size:${size(x.k.length)}px"><span class="pill ${x.a}${z?' on':''}">${z?x.a:dots}</span><span>${esc(x.w)}</span></div>
-<div class="uz" style="min-height:31px">${z>1?esc(x.uz):''}</div>${z>1&&rule(x)?`<div class="rule">${esc(rule(x))}</div>`:''}`;
+<div class="uz" style="min-height:31px">${z>1?esc(x.uz):x.hint?`(${x.hint})`:''}</div>${z>1&&rule(x)?`<div class="rule">${esc(rule(x))}</div>`:''}`;
 function flip(){
   if(P.step>=2)return;P.step++;buzz('tap');
   const c=document.getElementById('card');c.innerHTML=cardIn(W[P.q[P.i]],P.step);
@@ -272,17 +302,26 @@ function quiz(){
   const x=W[P.q[P.i]],z=P.step;
   return progbar()+`<div class="in play"><div class="card${cls()}">${fb()}${z===2?sayBtn(x.k):''}
 <div class="wd" style="font-size:${size(x.k.length)}px"><span class="pill ${x.a}${z===2?' on':''}">${z===0?dots:z===1?P.ans:x.a}</span><span>${esc(x.w)}</span></div>
-${z===2?`<div class="uz">${esc(x.uz)}</div><div class="more">${x.pl?f(T.plural,{w:'die '+esc(x.pl)}):T.noPlural}</div>${rule(x)||!P.ok?`<div class="rule">${esc(rule(x)||T.noRule)}</div>`:''}`:''}</div>
+${z<2&&x.hint?`<div class="uz">(${x.hint})</div>`:''}${z===2?`<div class="uz">${esc(x.uz)}</div><div class="more">${x.pl==='='?'':x.pl?f(T.plural,{w:'die '+esc(x.pl)}):T.noPlural}</div>${rule(x)||!P.ok?`<div class="rule">${esc(rule(x)||T.noRule)}</div>`:''}`:''}</div>
 <div class="opts">${z===2?nextBtn:['der','die','das'].map(a=>`<button class="opt ${a}" data-act="ans" data-a="${a}">${a}</button>`).join('')}</div></div>`;
 }
 /* savol turlari: tugmalar va har artiklga to'g'ri javob */
-const KIND={
-  nom:{opts:['der','die','das'],der:'der',die:'die',das:'das'},
-  ein:{opts:['ein','eine'],der:'ein',die:'eine',das:'ein'},
-  pron:{opts:['er','sie','es'],der:'er',die:'sie',das:'es'},
-  akk:{opts:['der','den','die','das'],der:'den',die:'die',das:'das'},
-  dat:{opts:['der','den','dem','das'],der:'dem',die:'der',das:'dem'},
-};
+const KIND={};
+{
+  const add=(k,opts,der,die,das)=>KIND[k]={opts,der,die,das};
+  add('nom',['der','die','das'],'der','die','das');
+  add('akk',['der','den','die','das'],'den','die','das');
+  add('dat',['der','den','dem','das'],'dem','der','dem');
+  add('pron',['er','sie','es'],'er','sie','es');
+  add('pronakk',['ihn','sie','es'],'ihn','sie','es');
+  add('welch',['welcher','welche','welches'],'welcher','welche','welches');
+  add('dies',['dieser','diese','dieses'],'dieser','diese','dieses');
+  /* ein, kein, mein… : nom ein/eine/ein, akk einen/eine/ein */
+  for(const e of ['ein','kein','mein','dein','ihr','sein']){
+    add(e,[e,e+'e'],e,e+'e',e);
+    add(e+'akk',[e,e+'e',e+'en'],e+'en',e+'e',e);
+  }
+}
 /* shu Lektiongacha o'tilgan grammatikaga mos savollar */
 function testOf(L){
   const g=new Set(LK.filter(l=>l<=L).flatMap(l=>A1[l].gram||[]));
@@ -293,16 +332,16 @@ function blanks(q,L){
 }
 const question=()=>{const q=testOf(P.L).find(t=>t[0]===P.q[P.i]);return {q,bs:blanks(q,P.L)}};
 function why({kind,x,by,ans}){
-  if(kind==='nom')return `Gapning egasi: ${x.k}`;
-  if(kind==='ein')return `${x.k} → ${ans} ${x.w}`;
-  if(kind==='pron')return `${x.k} → ${ans}`;
-  return `${by} + ${kind==='akk'?'Akkusativ':'Dativ'}: ${x.a===ans?`${x.a} o‘zgarmaydi`:`${x.a} → ${ans}`}`;
+  if(kind==='nom'&&!by)return `Gapning egasi: ${x.k}`;
+  const def=['nom','akk','dat'].includes(kind),to=/^pron/.test(kind)?ans:def?ans:`${ans} ${x.w}`;
+  const ch=def?(x.a===ans?`${x.a} o‘zgarmaydi`:`${x.a} → ${ans}`):`${x.k} → ${to}`;
+  return by?`${by.replace(/_/g,' ')} + ${kind==='nom'?'Nominativ':kind==='dat'?'Dativ':'Akkusativ'}: ${ch}`:ch;
 }
 function test(){
   const{q,bs}=question(),z=P.step,sel=P.sel||(P.sel=[]),cur=P.cur||0;
   let n=0,cap=true;
   const words=q[0].split(' ').map(t=>{
-    const m=t.match(/^(_|\p{L}+)(.*)$/u),up=cap;cap=/[.?!]$/.test(t);
+    const m=t.match(/^(_|[\p{L}-]+)(.*)$/u),up=cap;cap=/[.?!]$/.test(t);
     if(m[1]!=='_')return `<span class="tok" role="button" tabindex="0" data-act="tip" data-w="${esc(m[1])}">${esc(m[1])}</span>${esc(m[2])}`;
     const j=n++,b=bs[j];let s=z===2?b.ans:sel[j];if(s&&up)s=s[0].toUpperCase()+s.slice(1);
     const two=bs.length>1&&!z;
@@ -312,7 +351,7 @@ function test(){
   const opts=KIND[bs[cur].kind].opts;
   return progbar()+`<div class="in play"><div class="card${sel.length&&!z?'':cls()}">${fb()}${z===2?sayBtn(full):''}<div class="sen">${words}</div>${z===2?`<div class="rule">${ex.map(b=>esc(why(b))).join('<br>')}</div>`:''}</div>
 <p class="mut hint">${z?'':T.glossHint}</p>
-<div class="opts${opts.length===4?' four':opts.length===2?' two':''}">${z===2?nextBtn:opts.map(a=>`<button class="opt n" data-act="ans" data-a="${a}">${a}</button>`).join('')}</div></div>`;
+<div class="opts${opts.length===4?' four':opts.length===2?' two':''}${opts.some(o=>o.length>5)?' long':''}">${z===2?nextBtn:opts.map(a=>`<button class="opt n" data-act="ans" data-a="${a}">${a}</button>`).join('')}</div></div>`;
 }
 function answer(a){
   if(P.step)return;closeTip();
@@ -325,7 +364,7 @@ function answer(a){
     P.ok=!miss.length;P.wk=[...(P.wk||[]),...miss];
   }else{
     /* gapdagi xato kelishik xatosi bo'lishi mumkin, shuning uchun so'z holatini faqat 2-raund o'zgartiradi */
-    const k=P.q[P.i];P.ans=a;P.ok=a===W[k].a;P.ok?markRight(k):markWrong(k);save(W[k].L);
+    const k=P.q[P.i];P.ans=a;P.ok=a===W[k].a||a===W[k].alt;P.ok?markRight(k):markWrong(k);save(W[k].L);
   }
   P.streak=P.ok?P.streak+1:0;P.step=1;
   /* yarim yo'lda chiqib ketsa ham javob saqlansin */
@@ -339,7 +378,7 @@ let tip=null;
 function closeTip(){if(tip){tip.remove();tip=null}}
 function showTip(el){
   const w=el.dataset.w,same=tip&&tip.el===el;closeTip();if(same)return;
-  const n=all().find(k=>W[k].w===w),uz=GLOSS[w.toLowerCase()]||(n&&W[n].uz);if(!uz)return;
+  const n=all().find(k=>W[k].w===w||W[k].pl===w),uz=GLOSS[w]||(n&&W[n].uz)||GLOSS[w.toLowerCase()];if(!uz)return;
   tip=document.createElement('div');tip.className='tip';tip.setAttribute('role','status');tip.textContent=uz;tip.el=el;document.body.append(tip);
   const r=el.getBoundingClientRect(),b=tip.getBoundingClientRect();
   tip.style.left=Math.max(8,Math.min(innerWidth-b.width-8,r.left+r.width/2-b.width/2))+'px';tip.style.top=Math.max(8,r.top-b.height-4)+'px';
@@ -353,8 +392,9 @@ const ACT={
   play:d=>open(view.n==='lek'?view.L:P.L,+d.r),
   review:()=>start(0,2,shuffle(due()).slice(0,30),{from:'home'}),
   fixm:d=>start(0,d.t==='a'?2:1,shuffle(bad(d.t)).slice(0,30),{from:'mist'}),
-  retry:()=>{const m=P.q.filter((_,i)=>!P.res[i]);start(P.L,P.r,shuffle(m),{retry:true,from:P.from})},
+  retry:()=>{const m=P.q.filter((_,i)=>!P.res[i]);start(P.L,P.r,shuffle(m),{retry:true,from:P.from,fl:P.fl})},
   skip:()=>{if(Date.now()-shown>200)go({n:'play'})},
+  extra:d=>{const L=view.L,m=A1[L].more;start(0,+d.r,+d.r===2?shuffle(m):m.slice(),{from:'lek',fl:L})},
   say:d=>speak(d.t),flip,undo,bin:(d,el)=>toBin(d.b,el),ans:d=>answer(d.a),tip:(d,el)=>showTip(el),
   next:()=>{if(P.step===2&&Date.now()-P.at>250)advance(P.ok)},
 };
@@ -381,8 +421,8 @@ function boot(){
 let up=false;const once=()=>{if(!up){up=true;boot()}};
 if(cloud){
   setTimeout(once,2500);
-  try{cloud.getItems(LK.map(L=>'l'+L),(err,o)=>{
-    if(!err&&o)for(const L of LK){let c=null;try{c=fix(JSON.parse(o['l'+L]))}catch(e){}
+  try{cloud.getItems(LK.map(L=>'a'+L),(err,o)=>{
+    if(!err&&o)for(const L of LK){let c=null;try{c=o['a'+L]?decode(L,o['a'+L]):null}catch(e){}
       if(c&&c.u>S[L].u&&!(up&&P&&(view.n==='play'||view.n==='intro'))){S[L]=c;try{localStorage.setItem(LS+L,JSON.stringify(c))}catch(e){}}}
     if(up){if(!['play','intro','result'].includes(view.n))render()}else once();
   })}catch(e){once()}
