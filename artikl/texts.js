@@ -23,7 +23,7 @@ window.T = {
   round: '{n}-raund',
   start: 'Boshlash', paused: 'Tugatilmagan: {n} tadan {i} tasi o‘tildi',
   locked: 'Avval {n}-raundni tugating',
-  allWords: 'Hamma so‘zlar',
+  allWords: 'Asosiy so‘zlar',
   extra: { title: 'Qo‘shimcha so‘zlar', sub: 'Darsda kamroq uchraydi, yodlash ixtiyoriy.', cards: 'Yodlayman', quiz: 'Topaman' },
 
   /* 1-raund savatlari */
