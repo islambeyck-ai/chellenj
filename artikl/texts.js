@@ -12,7 +12,7 @@ window.T = {
     mistakesSub: '{n} ta qiyin so‘z',
     mistakesNone: 'Hozircha xato yo‘q',
   },
-  level: { title: 'A1', sub: '24 ta Lektion. O‘zingiz o‘tayotgan darsni tanlang.', empty: 'So‘zlari hali qo‘shilmagan', words: '{n} ta ot' },
+  level: { sub: '24 ta Lektion. O‘zingiz o‘tayotgan darsni tanlang.' },
 
   /* raundlar */
   rounds: {
@@ -54,7 +54,7 @@ window.T = {
     ],
     missed: 'Yodlaydiganlaringiz',
     retry: 'Qolgan {n} tasini yodlayman',
-    next: '{n}-raund: {w}', nextL: 'Keyingi Lektion',
+    next: '{n}-raund: {w}', nextL: 'Keyingi Lektion', nextLevel: 'Keyingi daraja: {w}',
     back: 'Lektionga qaytish', home: 'Bosh sahifa',
     later: 'Bu so‘zlar ertaga takrorlashga yana chiqadi.',
   },
