@@ -259,7 +259,7 @@ const size=n=>Math.min(46,Math.floor((Math.min(innerWidth,620)-72)/(n*.6+1.2)));
 let view={n:'home'},P=null,lock=0,timers=[];
 const later=(fn,ms)=>timers.push(setTimeout(fn,ms));
 let shown=0;
-function go(x){shown=Date.now();timers.forEach(clearTimeout);timers=[];view=x;closeTip();closeDlg();render();scrollTo(0,0);
+function go(x){shown=Date.now();timers.forEach(clearTimeout);timers=[];view=x;closeTip();closeDlg();render();scrollTo(0,0);renew();
   try{if(user&&v('6.1'))x.n==='home'?tg.BackButton.hide():tg.BackButton.show()}catch(e){}}
 function back(){
   if(dlg)return closeDlg();
@@ -573,12 +573,34 @@ document.addEventListener('keydown',e=>{
   else if((e.key==='Enter'||e.key===' ')&&e.target===document.body){const n=app.querySelector('[data-act=next],[data-act=flip]');if(n){e.preventDefault();n.click()}}
 });
 
+/* ---------- yangi versiya ----------
+   GitHub Pages sahifani telefonda 10 daqiqagacha eski holicha ushlab turadi. Shuning uchun ilova ochilganda va
+   unga qaytilganda index.html dagi ?v= raqami tekshiriladi. Yangisi bo'lsa, faqat bosh sahifada (mashq yoki
+   xabar yozish bo'linmasin) qayta yuklanadi. Natijalar localStorage va Telegram xotirasida, ularga tegilmaydi */
+const VER=+((document.querySelector('script[src*="app.js?v="]')||{src:''}).src.split('v=')[1]||0);
+let fresh=0,seen=0;
+async function checkNew(){
+  if(!VER||Date.now()-seen<3e4)return;seen=Date.now();
+  try{
+    const u=location.href.split('#')[0],t=await(await fetch(u,{cache:'reload'})).text();
+    fresh=+(/app\.js\?v=(\d+)/.exec(t)||[])[1]||0;renew();
+  }catch(e){}
+}
+function renew(){
+  if(fresh<=VER||view.n!=='home'||dlg)return;
+  /* bitta versiya uchun bir marta: qandaydir sabab bilan eskisi qaytsa, aylanib qolmasin */
+  try{if(sessionStorage.getItem('artikl-v')===String(fresh))return;sessionStorage.setItem('artikl-v',fresh)}catch(e){return}
+  if(cloud)flush();
+  location.reload();
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkNew()});
+
 /* ---------- ishga tushirish: avval Telegram xotirasi, keyin sahifa ---------- */
 function boot(){
   /* t.me/bot?startapp=l8 havolasi A1 ning, a2l8 esa A2 ning 8-Lektionini ochadi */
   const m=/^(a2)?l(\d+)$/.exec((tg&&tg.initDataUnsafe&&tg.initDataUnsafe.start_param)||''),L=m?+m[2]+(m[1]?100:0):0;
   DARS[L]?enter(L):go({n:'home'});
-  quiet();
+  quiet();checkNew();
 }
 let up=false;const once=()=>{if(!up){up=true;boot()}};
 if(cloud){
