@@ -1,10 +1,11 @@
 {
 const T=window.T;
-/* Hamma daraja bitta ro'yxatda. A1 Lektionlari 1..24, A2 niki 101..124: raqam natijalar saqlanadigan kalit
+/* Hamma daraja bitta ro'yxatda. A1 Lektionlari 1..24, A2 niki 101..124, B1 niki 201..224: raqam natijalar saqlanadigan kalit
    bo'lgani uchun o'zgarmasligi kerak */
 const DARS={...window.A1};
 for(const l in window.A2)DARS[100+ +l]=window.A2[l];
-const LEVELS=['A1','A2'],lvl=L=>LEVELS[Math.floor(L/100)],num=L=>L%100,name=L=>`${lvl(L)}, Lektion ${num(L)}`;
+for(const l in window.B1)DARS[200+ +l]=window.B1[l];
+const LEVELS=['A1','A2','B1'],lvl=L=>LEVELS[Math.floor(L/100)],num=L=>L%100,name=L=>`${lvl(L)}, Lektion ${num(L)}`;
 const nextL=L=>DARS[L+1]?L+1:DARS[(Math.floor(L/100)+1)*100+1]?(Math.floor(L/100)+1)*100+1:0;
 const app=document.getElementById('app');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -275,7 +276,7 @@ const V={
 <h1>${T.home.title}</h1><p>${T.home.sub}</p></div></header>
 <div class="in stack">${LEVELS.map(v=>{const ks=all().filter(k=>!W[k].ex&&lvl(W[k].L)===v),n=ks.length,ok=ks.filter(k=>get(k).m).length;
   return `<button class="lv" data-act="level" data-v="${v}"><b>${v}</b><span>${f(T.home.known,{ok,n})}<span class="bar"><i style="width:${ok/n*100}%"></i></span></span>${I.go}</button>`}).join('')}
-<div class="locks">${['B1','B2'].map(x=>`<div class="lock"><div><b>${x}</b>${I.lock}</div><span>${T.home.soon}</span></div>`).join('')}</div>
+<div class="locks">${['B2'].map(x=>`<div class="lock"><div><b>${x}</b>${I.lock}</div><span>${T.home.soon}</span></div>`).join('')}</div>
 <div>${d?`<button class="line" data-act="review"><span><b>${T.home.review}</b><span class="mut">${f(T.home.reviewSub,{n:d})}</span></span><span class="count">${d}</span></button>`:''}
 <button class="line" data-act="mist"><span><b>${T.home.mistakes}</b><span class="mut">${m?f(T.home.mistakesSub,{n:m}):T.home.mistakesNone}</span></span><span class="count${m?'':' z'}">${m}</span></button>
 ${canReport?`<button class="line" data-act="report"><span><b>${T.report.home}</b><span class="mut">${T.report.homeSub}</span></span>${I.go}</button>`:''}</div>
@@ -455,9 +456,13 @@ const KIND={};
   add('prondat',['ihm','ihr','ihn'],'ihm','ihr','ihm',D);
   add('rel',['der','die','das'],'der','die','das');
   add('relakk',['der','den','die','das'],'den','die','das',A);
+  add('reldat',['der','den','dem'],'dem','der','dem',D);
   add('zu',['zum','zur'],'zum','zur','zum',D);
   add('bei',['beim','bei der'],'beim','bei der','beim',D);
   add('von',['vom','von der'],'vom','von der','vom',D);
+  /* wegen, trotz, während: ot ham -s yoki -es oladi */
+  add('gen',['der','des','die'],'des','der','des','Genitiv');
+  add('eingen',['eines','einer','einen'],'eines','einer','eines','Genitiv');
   add('welch',['welcher','welche','welches'],'welcher','welche','welches');
   add('dies',['dieser','diese','dieses'],'dieser','diese','dieses');
   /* ein, kein, mein… : nom ein/eine/ein, akk einen/eine/ein, dat einem/einer/einem */
@@ -468,11 +473,13 @@ const KIND={};
     add(e+'dat',[x+'em',x+'er',x+'en'],x+'em',x+'er',x+'em',D);
   }
 }
-/* sifatlar: "adj:rot" ein dan keyin, "adjakk:rot" einen/eine/ein dan keyin, "defakk:rot" den/die/das dan keyin */
+/* sifatlar: "adj0akk:heiß" va "adj0dat:heiß" artiklsiz (heißen Kakao), "adj:rot" ein dan keyin, "adjakk:rot" einen/eine/ein dan keyin, "defakk:rot" den/die/das dan keyin */
 function kindOf(k){
   if(KIND[k])return KIND[k];
-  const[t,x]=k.split(':'),e=x+'e',en=x+'en',er=x+'er',es=x+'es';
-  return KIND[k]=t==='adj'?{opts:[er,e,es],der:er,die:e,das:es,c:'Nominativ',pre:{der:'ein',die:'eine',das:'ein'}}
+  const[t,x]=k.split(':'),e=x+'e',en=x+'en',er=x+'er',es=x+'es',em=x+'em';
+  return KIND[k]=t==='adj0akk'?{opts:[en,e,es],der:en,die:e,das:es,c:'Akkusativ',bare:1}
+    :t==='adj0dat'?{opts:[em,er,en],der:em,die:er,das:em,c:'Dativ',bare:1}
+    :t==='adj'?{opts:[er,e,es],der:er,die:e,das:es,c:'Nominativ',pre:{der:'ein',die:'eine',das:'ein'}}
     :t==='adjakk'?{opts:[en,e,es],der:en,die:e,das:es,c:'Akkusativ',pre:{der:'einen',die:'eine',das:'ein'}}
     :{opts:[e,en],der:en,die:e,das:e,c:'Akkusativ',pre:{der:'den',die:'die',das:'das'}};
 }
@@ -483,8 +490,8 @@ function testOf(L){
 }
 function blanks(q,L){
   return q.slice(1).map(b=>{const[kind,w,by]=b.split(' '),k=all().find(k=>W[k].w===w&&W[k].L<=L),x=W[k];
-    /* den Präsidenten: gapda ot ko'plikdagidek -n bilan tursa, izohda ham shunday yoziladi */
-    const t=q[0].match(/[\p{L}-]+/gu),fm=!t.includes(x.w)&&t.includes(x.pl)?x.pl:x.w;
+    /* den Präsidenten, des Dialekts: gapda ot -n yoki -s bilan tursa, izohda ham shunday yoziladi */
+    const t=q[0].match(/[\p{L}-]+/gu),fm=t.includes(x.w)?x.w:[x.pl,x.w+'s',x.w+'es'].find(w=>t.includes(w))||x.w;
     return {kind,k,x,fm,by,ans:kindOf(kind)[x.a]}});
 }
 const question=()=>{const q=testOf(P.L).find(t=>t[0]===P.q[P.i]);return {q,bs:blanks(q,P.L)}};
@@ -493,6 +500,7 @@ function why({kind,x,fm,by,ans}){
   const K=kindOf(kind),say=by&&by.replace(/_/g,' ')+' + '+K.c+': ';
   if(kind==='zu'||kind==='bei'||kind==='von')return `${kind} + Dativ: ${x.k} → ${ans} ${x.w}`;
   if(/^rel/.test(kind))return by?`${say}${x.a===ans?`${x.k}, ${ans} …`:`${x.k} → ${ans}`}`:`Nisbiy olmosh gapning egasi: ${x.k}, ${ans} …`;
+  if(K.bare)return `${say}${x.k} → ${ans} ${fm} (artiklsiz)`;
   if(K.pre)return `${by?say:''}${x.k} → ${K.pre[x.a]} ${ans} ${fm}`;
   const def=['nom','akk','dat','wo','wohin'].includes(kind),to=/^pron/.test(kind)?ans:`${ans} ${fm}`;
   return (by?say:'')+(def&&fm===x.w?(x.a===ans?`${x.a} o‘zgarmaydi`:`${x.a} → ${ans}`):`${x.k} → ${to}`);
@@ -535,11 +543,11 @@ function answer(a){
 
 /* ---------- gapdagi so'z tarjimasi ---------- */
 let tip=null;
-const gloss=w=>(P.L>100&&window.GLOSS2[w])||window.GLOSS[w];
+const gloss=w=>(P.L>200&&window.GLOSS3[w])||(P.L>100&&window.GLOSS2[w])||window.GLOSS[w];
 function closeTip(){if(tip){tip.remove();tip=null}}
 function showTip(el){
   const w=el.dataset.w,same=tip&&tip.el===el;closeTip();if(same)return;
-  const n=all().find(k=>W[k].w===w||W[k].pl===w),uz=gloss(w)||(n&&W[n].uz)||gloss(w.toLowerCase());if(!uz)return;
+  const n=all().find(k=>W[k].w===w||W[k].pl===w)||all().find(k=>W[k].w+'s'===w||W[k].w+'es'===w),uz=gloss(w)||(n&&W[n].uz)||gloss(w.toLowerCase());if(!uz)return;
   tip=document.createElement('div');tip.className='tip';tip.setAttribute('role','status');tip.textContent=uz;tip.el=el;document.body.append(tip);
   const r=el.getBoundingClientRect(),b=tip.getBoundingClientRect();
   tip.style.left=Math.max(8,Math.min(innerWidth-b.width-8,r.left+r.width/2-b.width/2))+'px';tip.style.top=Math.max(8,r.top-b.height-4)+'px';
@@ -597,19 +605,24 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkNew()
 
 /* ---------- ishga tushirish: avval Telegram xotirasi, keyin sahifa ---------- */
 function boot(){
-  /* t.me/bot?startapp=l8 havolasi A1 ning, a2l8 esa A2 ning 8-Lektionini ochadi */
-  const m=/^(a2)?l(\d+)$/.exec((tg&&tg.initDataUnsafe&&tg.initDataUnsafe.start_param)||''),L=m?+m[2]+(m[1]?100:0):0;
+  /* t.me/bot?startapp=l8 havolasi A1 ning, a2l8 A2 ning, b1l8 B1 ning 8-Lektionini ochadi */
+  const m=/^(a2|b1)?l(\d+)$/.exec((tg&&tg.initDataUnsafe&&tg.initDataUnsafe.start_param)||''),L=m?+m[2]+({a2:100,b1:200}[m[1]]||0):0;
   DARS[L]?enter(L):go({n:'home'});
   quiet();checkNew();
 }
 let up=false;const once=()=>{if(!up){up=true;boot()}};
 if(cloud){
   setTimeout(once,2500);
-  try{cloud.getItems([...LK.map(L=>'a'+L),...LK.map(L=>'x'+L),'g'],(err,o)=>{
-    if(!err&&o&&o.g)try{const c=JSON.parse(o.g);G={l:c.l||G.l,ok:G.ok||c.ok,w:c.w};localStorage.setItem(LS+'g',JSON.stringify(G))}catch(e){}
-    if(!err&&o)for(const L of LK){let c=null;try{c=o['a'+L]?decode(L,o['a'+L],o['x'+L]):null}catch(e){}
+  /* yozuvlar ko'p, shuning uchun 50 tadan so'raladi */
+  const ks=[...LK.map(L=>'a'+L),...LK.map(L=>'x'+L),'g'],o={};let left=Math.ceil(ks.length/50);
+  const part=(err,x)=>{
+    if(!err&&x)Object.assign(o,x);
+    if(--left)return;
+    if(o.g)try{const c=JSON.parse(o.g);G={l:c.l||G.l,ok:G.ok||c.ok,w:c.w};localStorage.setItem(LS+'g',JSON.stringify(G))}catch(e){}
+    for(const L of LK){let c=null;try{c=o['a'+L]?decode(L,o['a'+L],o['x'+L]):null}catch(e){}
       if(c&&c.u>S[L].u&&!(up&&P&&(view.n==='play'||view.n==='intro'))){S[L]=c;try{localStorage.setItem(LS+L,JSON.stringify(c))}catch(e){}}}
     if(up){if(!['play','intro','result'].includes(view.n))render()}else once();
-  })}catch(e){once()}
+  };
+  try{for(let i=0;i<ks.length;i+=50)cloud.getItems(ks.slice(i,i+50),part)}catch(e){once()}
 }else once();
 }
