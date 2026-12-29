@@ -200,12 +200,12 @@ function record_(user, sub, leks) {
     }
     var set = {};
     (old ? String(old[5]).split(',') : []).concat(Array.isArray(leks) ? leks : []).forEach(function (x) {
-      // ilova A2 ning 3-Lektionini 103 deb yuboradi, jadvalda u "A2-3" ko'rinishida turadi
-      var m = /^\s*A2-(\d+)\s*$/.exec(x), k = m ? 100 + Number(m[1]) : Number(x), l = k % 100;
-      if (k % 1 === 0 && k >= 1 && k <= 124 && l >= 1 && l <= 24) set[k] = 1;
+      // ilova A2 ning 3-Lektionini 103, B1 nikini 203 deb yuboradi, jadvalda ular "A2-3", "B1-3" ko'rinishida turadi
+      var m = /^\s*(A2|B1)-(\d+)\s*$/.exec(x), k = m ? (m[1] === 'A2' ? 100 : 200) + Number(m[2]) : Number(x), l = k % 100;
+      if (k % 1 === 0 && k >= 1 && k <= 224 && l >= 1 && l <= 24) set[k] = 1;
     });
     var list = Object.keys(set).map(Number).sort(function (a, b) { return a - b; })
-      .map(function (k) { return k > 100 ? 'A2-' + (k - 100) : k; }).join(', ');
+      .map(function (k) { return k > 200 ? 'B1-' + (k - 200) : k > 100 ? 'A2-' + (k - 100) : k; }).join(', ');
     sh.getRange(row, 1, 1, 7).setValues([[
       cell_(fullName_(user)), user.username ? '@' + user.username : '', old ? old[2] : now, now,
       sub === null ? (old ? old[4] : '') : sub ? '✅' : '❌', list, id
@@ -297,11 +297,11 @@ function setup() {
 }
 
 /* ---------- bot profili: rasm, bio va tavsif. O'zgartirilsa, profile ni qayta ishga tushiring ---------- */
-var ABOUT = 'Nemischa artikllarni o‘zbekcha yodlang: der, die, das. A1 va A2, 48 ta Lektion. Kanal: ' + CHANNEL;  // 120 belgigacha
+var ABOUT = 'Nemischa artikllarni o‘zbekcha yodlang: der, die, das. A1, A2, B1: 72 ta Lektion. Kanal: ' + CHANNEL;  // 120 belgigacha
 var DESCRIPTION =
   'Nemischa so‘zni bilasiz-u, artikli esingizda yo‘qmi? 🤔\n\n' +
   'Bu bot der, die, das ni yodlashga yordam beradi:\n' +
-  '🔵 A1 va A2 darajalari, 48 ta Lektion\n' +
+  '🔵 A1, A2 va B1 darajalari, 72 ta Lektion\n' +
   '🔴 3 ta raund: yodlaysiz, topasiz, gapda ishlatasiz\n' +
   '🟢 Xato qilgan so‘zlaringiz qayta chiqadi\n\n' +
   'Boshlash uchun START ni bosing 👇';                                                                       // 512 belgigacha
